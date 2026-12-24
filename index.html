@@ -795,18 +795,73 @@
       return n + (s[(v - 20) % 10] || s[v] || s[0]);
     }
 
+    function extractItemKey(item) {
+      if (!item) return null;
+      const obj = item.source || item.c || item.country || item;
+      if (obj.ccn3) return 'c:' + obj.ccn3;
+      if (obj.cca2 && obj.cca2 !== 'hist') return 'a:' + obj.cca2;
+      if (obj.name) return 'n:' + normalizeStr(obj.name);
+      return null;
+    }
+
+    function isCountryUsedInSession(item) {
+      const used = state.session?.usedCountries;
+      if (!used || !used.size || !item) return false;
+      const k = extractItemKey(item);
+      return !!(k && used.has(k));
+    }
+
+    function markSessionCountries(...items) {
+      const used = state.session?.usedCountries;
+      if (!used) return;
+      for (const it of items) {
+        if (!it) continue;
+        if (Array.isArray(it)) {
+          it.forEach(x => markSessionCountries(x));
+        } else {
+          const k = extractItemKey(it);
+          if (k) used.add(k);
+        }
+      }
+    }
+
+    function lockRoundCountries(r) {
+      if (!r || !state.session) return;
+      markSessionCountries(
+        r.target,
+        r.historicTarget,
+        r.source,
+        r.answer && r.answer.country,
+        r.bgCountry,
+        r.embCountry,
+        r.targets,
+        r.pair
+      );
+    }
+
     function pickWeighted(pool) {
       if (!pool || !pool.length) return null;
-      return pool[Math.floor(Math.random() * pool.length)];
+      const used = state.session?.usedCountries;
+      let avail = (used && used.size) ? pool.filter(item => !isCountryUsedInSession(item)) : pool;
+      if (!avail.length) avail = pool;
+      return avail[Math.floor(Math.random() * avail.length)];
     }
 
     function pickFresh(pool, getKey = x => x.ccn3 || x.cca2 || x.name) {
       if (!pool || !pool.length) return null;
-      const used = state.session?.usedTargets;
-      let avail = (used && used.size) ? pool.filter(item => !used.has(getKey(item))) : pool;
+      const usedT = state.session?.usedTargets;
+      const usedC = state.session?.usedCountries;
+      let avail = pool.filter(item => {
+        if (usedT && usedT.size && usedT.has(getKey(item))) return false;
+        if (usedC && usedC.size && isCountryUsedInSession(item)) return false;
+        return true;
+      });
+      if (!avail.length && usedT && usedT.size) {
+        avail = pool.filter(item => !usedT.has(getKey(item)));
+      }
       if (!avail.length) avail = pool;
       const picked = avail[Math.floor(Math.random() * avail.length)];
-      if (picked && used) used.add(getKey(picked));
+      if (picked && usedT) usedT.add(getKey(picked));
       return picked;
     }
 
@@ -1696,7 +1751,7 @@
 
     function startNewSession(g) {
       state.currentGame = g;
-      state.session = { roundNum: 1, totalRounds: 5, results: [], usedTargets: new Set() };
+      state.session = { roundNum: 1, totalRounds: 5, results: [], usedTargets: new Set(), usedCountries: new Set() };
       document.getElementById('view-home').classList.add('hidden');
       document.getElementById('view-game').classList.remove('hidden');
       document.getElementById('session-summary').classList.add('hidden');
@@ -2071,6 +2126,7 @@
       }
       initRoundAttemptState();
       if (window.lucide) lucide.createIcons();
+      lockRoundCountries(state.round);
     }
 
     function getStageSize() {
@@ -2101,7 +2157,7 @@
           picked.forEach(p => {
             p.topoNeighborIndices.forEach(ni => {
               const nb = idxToCountry.get(ni);
-              if (nb && !pickedSet.has(nb.ccn3)) frontier.push(nb);
+              if (nb && !pickedSet.has(nb.ccn3) && !isCountryUsedInSession(nb)) frontier.push(nb);
             });
           });
           if (!frontier.length) break;
@@ -5914,26 +5970,57 @@
         })
       );
 
+      // Build all unique eligible neighbor pairs, Fisher-Yates shuffle, and prefer pairs with ZERO countries used this session
+      const allPairs = [];
+      const seenPair = new Set();
+      for (const cA of eligible) {
+        for (const ni of cA.topoNeighborIndices) {
+          const cB = idxToCountry.get(ni);
+          if (!cB || !window.EMBEDDED_SUBDIVS_DELTA[cB.cca2]) continue;
+          const pk = cA.ccn3 < cB.ccn3 ? `${cA.ccn3}|${cB.ccn3}` : `${cB.ccn3}|${cA.ccn3}`;
+          if (seenPair.has(pk)) continue;
+          seenPair.add(pk);
+          allPairs.push(Math.random() < 0.5 ? [cA, cB] : [cB, cA]);
+        }
+      }
+      for (let i = allPairs.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [allPairs[i], allPairs[j]] = [allPairs[j], allPairs[i]];
+      }
+      const freshPairs = allPairs.filter(([a, b]) => !isCountryUsedInSession(a) && !isCountryUsedInSession(b));
+      const pairOrder = freshPairs.length ? [...freshPairs, ...allPairs] : allPairs;
+
       let chosen = null;
-      for (let attempt = 0; attempt < 25; attempt++) {
-        const cA = pickWeighted(eligible);
-        const nbs = cA.topoNeighborIndices.map(ni => idxToCountry.get(ni)).filter(nb => nb && window.EMBEDDED_SUBDIVS_DELTA[nb.cca2]);
-        if (!nbs.length) continue;
-        const cB = pickWeighted(nbs);
+      for (let attempt = 0; attempt < Math.min(40, pairOrder.length); attempt++) {
+        const [cA, cB] = pairOrder[attempt];
         const fA = await fetchSubdivisions(cA);
         const fB = await fetchSubdivisions(cB);
         if (!fA || !fB || fA.length < 4 || fB.length < 4) continue;
 
         const centA = d3.geoCentroid(cA.feature);
         const centB = d3.geoCentroid(cB.feature);
+        const midLon = (centA[0] + centB[0]) / 2;
+        const midLat = (centA[1] + centB[1]) / 2;
         const distToPt = (feat, pt) => {
           const c = d3.geoCentroid(feat);
           return haversineKm(c[1], c[0], pt[1], pt[0]);
         };
-        const sortedA = [...fA].sort((x, y) => distToPt(x, centB) - distToPt(y, centB));
-        const sortedB = [...fB].sort((x, y) => distToPt(x, centA) - distToPt(y, centA));
-        const takeA = Math.max(2, Math.min(10, Math.round(fA.length * 0.42)));
-        const takeB = Math.max(2, Math.min(10, Math.round(fB.length * 0.42)));
+        const nearA = [...fA].sort((x, y) => distToPt(x, [midLon, midLat]) - distToPt(y, [midLon, midLat]));
+        const anchorFeat = nearA[Math.floor(Math.random() * Math.min(4, nearA.length))];
+        const anchorPt = d3.geoCentroid(anchorFeat);
+
+        const jitteredSort = (feats, targetPt) => {
+          return feats
+            .map(feat => ({ feat, score: distToPt(feat, targetPt) * (0.85 + Math.random() * 0.30) }))
+            .sort((x, y) => x.score - y.score)
+            .map(x => x.feat);
+        };
+        const sortedA = jitteredSort(fA, anchorPt);
+        const sortedB = jitteredSort(fB, anchorPt);
+        const ratioA = 0.30 + Math.random() * 0.28;
+        const ratioB = 0.30 + Math.random() * 0.28;
+        const takeA = Math.max(2, Math.min(10, Math.round(fA.length * ratioA)));
+        const takeB = Math.max(2, Math.min(10, Math.round(fB.length * ratioB)));
         chosen = {
           cA, cB,
           subA: sortedA.slice(0, takeA),
@@ -6900,7 +6987,7 @@
           try {
             const extEmb = await extractHistoricSolidBgEmblem(hEmb);
             if (!extEmb) continue;
-            const bgCandidates = validHistBgs.filter(t => !sameEquivFamily(t.name, hEmb.name));
+            const freshHistBgs = validHistBgs.filter(t => !sameEquivFamily(t.name, hEmb.name) && !isCountryUsedInSession(hByName.get(t.name))); const bgCandidates = freshHistBgs.length ? freshHistBgs : validHistBgs.filter(t => !sameEquivFamily(t.name, hEmb.name));
             const shuffledBgs = [...bgCandidates].sort(() => Math.random() - 0.5);
             for (const tmpl of shuffledBgs) {
               const hBg = hByName.get(tmpl.name);
@@ -6996,6 +7083,7 @@
         const wantLightSlot = metrics.avgLum < 85;
         const compatTemplates = validTemplates.filter(t => {
           if (t.cca2 === embCountry.cca2) return false;
+          if (isCountryUsedInSession(cca2ToCountry.get(t.cca2))) return false;
           if (wantDarkSlot) return t.tone === 'dark';
           if (wantLightSlot) return t.tone === 'light';
           return true;
