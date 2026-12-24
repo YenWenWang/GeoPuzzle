@@ -189,8 +189,14 @@
       <!-- Compact Welcome Header -->
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 px-0.5">
         <div>
-          <h1 class="font-display text-2xl sm:text-3xl font-extrabold text-[#1e2a36] tracking-tight">Pick a GeoPuzzle</h1>
-          <p class="text-xs sm:text-sm text-[#5b6773] mt-0.5">5-round geography runs · 3 tries per round · Choose Maps or Flags below.</p>
+          <div class="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#2b7a5b] mb-1">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-[#d95b38]"></i>
+            <span>25 Atlas &amp; Vexillology Challenges</span>
+          </div>
+          <h1 class="font-display text-2xl sm:text-3xl font-extrabold text-[#1e2a36] tracking-tight leading-tight">
+            Chart the World, <span class="text-[#2b7a5b]">Crack Every Twist</span>
+          </h1>
+          <p class="text-xs sm:text-sm text-[#5b6773] mt-1">5-round geography sprints · 3 tries per round · Outsmart warped borders, mystery capitals &amp; 100+ historic flags.</p>
         </div>
         <div class="hidden flex-wrap items-center gap-1.5 text-[11px] font-semibold">
           <span id="badge-countries" class="px-2.5 py-1 rounded-full bg-[#e6f4ee] text-[#216147] border border-[#b7dccb]">Loading Atlas...</span>
@@ -208,11 +214,11 @@
             <div class="w-11 h-11 rounded-xl bg-[#2b7a5b] text-[#fffdf8] flex items-center justify-center shadow-sm">
               <i data-lucide="map" class="w-6 h-6"></i>
             </div>
-            <span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-[#2b7a5b]/12 text-[#216147]">16 Games</span>
+            <span id="cat-count-map" class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-[#2b7a5b]/12 text-[#216147]">17 Games</span>
           </div>
           <div>
-            <div class="font-display text-lg sm:text-xl font-extrabold text-[#1e2a36] leading-tight">Map &amp; Borders</div>
-            <div class="text-xs text-[#5b6773] mt-0.5 hidden sm:block">Silhouettes, borders, capitals &amp; 3D globes</div>
+            <div class="font-display text-lg sm:text-xl font-extrabold text-[#1e2a36] leading-tight">Map &amp; Border Twists</div>
+            <div class="text-xs text-[#5b6773] mt-0.5 hidden sm:block">Warped silhouettes, mystery seams, antipodes, star charts &amp; 3D globes</div>
           </div>
         </button>
 
@@ -221,11 +227,11 @@
             <div class="w-11 h-11 rounded-xl bg-[#d95b38] text-[#fffdf8] flex items-center justify-center shadow-sm">
               <i data-lucide="flag" class="w-6 h-6"></i>
             </div>
-            <span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-[#d95b38]/12 text-[#b54526]">8 Games</span>
+            <span id="cat-count-flag" class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-[#d95b38]/12 text-[#b54526]">8 Games</span>
           </div>
           <div>
-            <div class="font-display text-lg sm:text-xl font-extrabold text-[#1e2a36] leading-tight">Flag Puzzles</div>
-            <div class="text-xs text-[#5b6773] mt-0.5 hidden sm:block">Color swaps, zooms, hybrids &amp; history</div>
+            <div class="font-display text-lg sm:text-xl font-extrabold text-[#1e2a36] leading-tight">Flag Lab &amp; History</div>
+            <div class="text-xs text-[#5b6773] mt-0.5 hidden sm:block">Palette swaps, macro crops, Franken-Flags, color-blind lenses &amp; 103 historic banners</div>
           </div>
         </button>
       </div>
@@ -741,6 +747,7 @@
         mirrorShowAxis: false,
         pinpointShowBorders: true,
         regionPeekHideBorders: false,
+        regionPeekShowTotal: false,
         frankenHideBorders: false,
         nthMax: 3,
         cvdMode: 'random',      // 'random' | 'protanopia' | 'deuteranopia' | 'tritanopia' | 'achromatopsia'
@@ -1592,6 +1599,20 @@
         document.getElementById('opt-region-hide-borders').addEventListener('change', (e) => {
           state.prefs.regionPeekHideBorders = e.target.checked;
         });
+
+        const wrapTot = document.createElement('label');
+        wrapTot.className = 'flex items-center justify-between p-3 rounded-xl bg-[#faf6ee] border-2 border-[#dcd2be] cursor-pointer';
+        wrapTot.innerHTML = `
+          <div>
+            <div class="text-sm font-bold text-[#1e2a36]">Expose total subdivision count</div>
+            <div class="text-[11px] text-[#5b6773]">Show how many total regions the country has (e.g. 5 of 18)</div>
+          </div>
+          <input id="opt-region-show-total" type="checkbox" ${state.prefs.regionPeekShowTotal ? 'checked' : ''} class="w-4 h-4 accent-[#2b7a5b] shrink-0" />
+        `;
+        body.appendChild(wrapTot);
+        document.getElementById('opt-region-show-total').addEventListener('change', (e) => {
+          state.prefs.regionPeekShowTotal = e.target.checked;
+        });
       } else if (g.id === 'frankenstein-neighbor') {
         const wrap = document.createElement('label');
         wrap.className = 'flex items-center justify-between p-3 rounded-xl bg-[#faf6ee] border-2 border-[#dcd2be] cursor-pointer';
@@ -2200,8 +2221,13 @@
         done: false
       };
 
-      document.getElementById('game-prompt-text').textContent = `Identify the country from ${initialCount} of its ${feats.length} subdivisions.`;
-      document.getElementById('game-round-meta').innerHTML = `<span class="px-2 py-0.5 rounded bg-[#f3ece0]">${initialCount} / ${feats.length} Subdivisions</span>`;
+      const showTot = !!state.prefs.regionPeekShowTotal;
+      document.getElementById('game-prompt-text').textContent = showTot
+        ? `Identify the country from ${initialCount} of its ${feats.length} subdivisions.`
+        : `Identify the country from ${initialCount} revealed subdivisions.`;
+      document.getElementById('game-round-meta').innerHTML = showTot
+        ? `<span class="px-2 py-0.5 rounded bg-[#f3ece0]">${initialCount} / ${feats.length} Subdivisions</span>`
+        : `<span class="px-2 py-0.5 rounded bg-[#f3ece0]">${initialCount} Subdivisions Shown</span>`;
       document.getElementById('btn-hint-label').textContent = 'Reveal +2 Subdivisions';
       renderPartialSubdivisionStage();
     }
@@ -7598,7 +7624,10 @@
       if (r.type === 'partial-subdivision') {
         r.shownCount = Math.min(r.allSubdivs.length, r.shownCount + 2);
         renderPartialSubdivisionStage();
-        document.getElementById('game-prompt-text').textContent = `Identify the country from ${r.shownCount} of its ${r.allSubdivs.length} subdivisions.`;
+        const showTot = !!state.prefs.regionPeekShowTotal;
+        document.getElementById('game-prompt-text').textContent = showTot
+          ? `Identify the country from ${r.shownCount} of its ${r.allSubdivs.length} subdivisions.`
+          : `Identify the country from ${r.shownCount} revealed subdivisions.`;
         return;
       }
       if (r.type === 'flag-zoom') {
