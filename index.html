@@ -2773,6 +2773,52 @@
       stage.appendChild(badge);
     }
 
+    function decode10mLines(encLines) {
+      return encLines.map(arr => {
+        const pts = [];
+        let x = arr[0], y = arr[1];
+        pts.push([x / 1000, y / 1000]);
+        for (let i = 2; i < arr.length; i += 2) {
+          x += arr[i];
+          y += arr[i + 1];
+          pts.push([x / 1000, y / 1000]);
+        }
+        return pts;
+      });
+    }
+
+    function count10mVertices(encLines) {
+      if (!encLines || !encLines.length) return 0;
+      let total = 0;
+      for (const arr of encLines) total += (arr.length >> 1);
+      return total;
+    }
+
+    function getSharedBorder10m(cA, cB) {
+      const store = window.EMBEDDED_BORDERS_10M;
+      if (!store || !cA || !cB || !cA.cca3 || !cB.cca3) return null;
+      const key = [cA.cca3, cB.cca3].sort().join('-');
+      const enc = store[key];
+      if (!enc || !enc.length) return null;
+      return { type: 'MultiLineString', coordinates: decode10mLines(enc) };
+    }
+
+    function getCountryLandBorders10m(country) {
+      const store = window.EMBEDDED_BORDERS_10M;
+      if (!store || !country || !country.cca3) return null;
+      const code = country.cca3;
+      const coords = [];
+      for (const key of Object.keys(store)) {
+        const [a, b] = key.split('-');
+        if (a === code || b === code) {
+          const decoded = decode10mLines(store[key]);
+          for (const line of decoded) coords.push(line);
+        }
+      }
+      if (!coords.length) return null;
+      return { type: 'MultiLineString', coordinates: coords };
+    }
+
     // --- GAME 4: NAME BORDERS OF TWO ADJACENT COUNTRIES ---
     function initSharedBorder() {
       const store = window.EMBEDDED_BORDERS_10M;
