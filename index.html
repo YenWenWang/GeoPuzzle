@@ -214,7 +214,7 @@
             <div class="w-11 h-11 rounded-xl bg-[#2b7a5b] text-[#fffdf8] flex items-center justify-center shadow-sm">
               <i data-lucide="map" class="w-6 h-6"></i>
             </div>
-            <span id="cat-count-map" class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-[#2b7a5b]/12 text-[#216147]">17 Games</span>
+            <span id="cat-count-map" class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-[#2b7a5b]/12 text-[#216147]">18 Games</span>
           </div>
           <div>
             <div class="font-display text-lg sm:text-xl font-extrabold text-[#1e2a36] leading-tight">Map &amp; Border Twists</div>
@@ -511,6 +511,7 @@
       { id: 'rotated-silhouette', group: 'map', icon: 'rotate-cw', title: 'Spin Doctor', short: 'Rotated outline', desc: 'Country silhouette spun to a random compass angle with North hidden.', rating: 3, ratingLabel: 'Medium' },
       { id: 'nth-closest-capital', group: 'map', icon: 'compass', title: 'Capital Hop', short: 'Nth closest capital', desc: 'No map! Name the 1st–5th closest foreign capital to a country’s border.', rating: 4, ratingLabel: 'Tricky' },
       { id: 'shrink-wrapped', group: 'map', icon: 'hexagon', title: 'Gift-Wrapped', short: 'Convex hull outline', desc: 'Only the country’s rubber-band convex hull is shown. Name the nation.', rating: 4, ratingLabel: 'Tricky' },
+      { id: 'fourier-morph', group: 'map', icon: 'activity', title: 'Fourier Morph', short: 'Elliptic Fourier blob', desc: 'Country outline compressed to low-order Elliptic Fourier harmonics. Sharpen with hints!', rating: 4, ratingLabel: 'Tricky' },
       { id: 'detached-pieces', group: 'map', icon: 'map', title: 'Island Scatter', short: 'Islands & exclaves', desc: 'Mainland erased—identify the country from only its islands and exclaves.', rating: 4, ratingLabel: 'Tricky' },
       { id: 'nth-non-border', group: 'map', icon: 'radar', title: 'Leapfrog Atlas', short: 'Closest non-neighbor', desc: 'Name the 1st–5th closest country that does NOT share a land border.', rating: 4, ratingLabel: 'Tricky' },
       { id: 'partial-subdivision', group: 'map', icon: 'puzzle', title: 'Region Peek', short: 'Few provinces shown', desc: 'Only a handful of states or provinces appear. Identify the country.', rating: 4, ratingLabel: 'Tricky' },
@@ -745,6 +746,9 @@
         combineN: 3,
         combineHideBorders: false,
         mirrorShowAxis: false,
+        mirrorSpin: false,
+        fourierHarmonics: 5,
+        fourierSpin: false,
         pinpointShowBorders: true,
         regionPeekHideBorders: false,
         regionPeekShowTotal: false,
@@ -935,7 +939,7 @@
       'antipode-country', 'capital-triangulation', 'nth-closest-capital', 'nth-non-border',
       'border-only', 'coastline-only', 'detached-pieces',
       'rotated-silhouette', 'frankenstein-neighbor', 'longest-shortest-border',
-      'shrink-wrapped', 'capital-constellation'
+      'shrink-wrapped', 'fourier-morph', 'capital-constellation'
     ]);
 
     function isGlobeActive() {
@@ -1284,6 +1288,12 @@
       const box = (inner, bg = '#153147') =>
         `<svg viewBox="0 0 84 56" class="w-[84px] h-[56px] rounded-lg border border-[#dcd2be] shrink-0 shadow-inner" style="background:${bg}">${inner}</svg>`;
       switch (id) {
+        case 'fourier-morph':
+          return box(`
+            <path d="M22,18 L34,12 L50,15 L64,14 L68,30 L58,44 L36,46 L18,36 Z" fill="none" stroke="#94a3b8" stroke-width="1.1" stroke-dasharray="2.5 2.5" opacity="0.6"/>
+            <path d="M21,28 C21,15 36,12 52,14 C65,16 69,27 62,38 C55,47 36,47 25,41 C20,38 21,33 21,28 Z" fill="#a78bfa" fill-opacity="0.72" stroke="#e9d5ff" stroke-width="1.8"/>
+            <text x="42" y="31" text-anchor="middle" fill="#fff" font-size="8" font-weight="800">N=5</text>
+          `);
         case 'shrink-wrapped':
           // Country silhouette with rubber-band convex hull stretched around its outer tips!
           return box(`
@@ -1487,6 +1497,12 @@
       const flagGrid = document.getElementById('grid-flag-games');
       mapGrid.innerHTML = '';
       flagGrid.innerHTML = '';
+      const mapCountEl = document.getElementById('cat-count-map');
+      const flagCountEl = document.getElementById('cat-count-flag');
+      const mapTotal = GAMES.filter(g => g.group === 'map').length;
+      const flagTotal = GAMES.filter(g => g.group === 'flag').length;
+      if (mapCountEl) mapCountEl.textContent = `${mapTotal} ${mapTotal === 1 ? 'Game' : 'Games'}`;
+      if (flagCountEl) flagCountEl.textContent = `${flagTotal} ${flagTotal === 1 ? 'Game' : 'Games'}`;
 
       GAMES.forEach(g => {
         const card = document.createElement('button');
@@ -1633,6 +1649,39 @@
         body.appendChild(wrap);
         document.getElementById('opt-show-axis').addEventListener('change', (e) => {
           state.prefs.mirrorShowAxis = e.target.checked;
+        });
+        const wrapSpin = document.createElement('label');
+        wrapSpin.className = 'flex items-center justify-between p-3 rounded-xl bg-[#faf6ee] border-2 border-[#dcd2be] cursor-pointer';
+        wrapSpin.innerHTML = `
+          <div>
+            <div class="text-sm font-bold text-[#1e2a36]">Random Spin (Rotate)</div>
+            <div class="text-[11px] text-[#5b6773]">Rotate the mirrored silhouette to hide North</div>
+          </div>
+          <input id="opt-mirror-spin" type="checkbox" ${state.prefs.mirrorSpin ? 'checked' : ''} class="w-4 h-4 accent-[#2b7a5b] shrink-0" />
+        `;
+        body.appendChild(wrapSpin);
+        document.getElementById('opt-mirror-spin').addEventListener('change', (e) => {
+          state.prefs.mirrorSpin = e.target.checked;
+        });
+      } else if (g.id === 'fourier-morph') {
+        makeSelect('Starting Harmonics (N)', 'opt-fourier-n', [
+          ['3', '3 Harmonics (Ultra Blobby)'],
+          ['5', '5 Harmonics (Smooth)'],
+          ['8', '8 Harmonics (Medium)'],
+          ['12', '12 Harmonics (Detailed)']
+        ], state.prefs.fourierHarmonics, v => { state.prefs.fourierHarmonics = Number(v); });
+        const wrapFSpin = document.createElement('label');
+        wrapFSpin.className = 'flex items-center justify-between p-3 rounded-xl bg-[#faf6ee] border-2 border-[#dcd2be] cursor-pointer';
+        wrapFSpin.innerHTML = `
+          <div>
+            <div class="text-sm font-bold text-[#1e2a36]">Random Spin (Rotate)</div>
+            <div class="text-[11px] text-[#5b6773]">Spin the Fourier silhouette to hide North</div>
+          </div>
+          <input id="opt-fourier-spin" type="checkbox" ${state.prefs.fourierSpin ? 'checked' : ''} class="w-4 h-4 accent-[#2b7a5b] shrink-0" />
+        `;
+        body.appendChild(wrapFSpin);
+        document.getElementById('opt-fourier-spin').addEventListener('change', (e) => {
+          state.prefs.fourierSpin = e.target.checked;
         });
       } else if (g.id === 'capital-triangulation') {
         const wrap = document.createElement('label');
@@ -1883,6 +1932,7 @@
         case 'frankenstein-neighbor': renderFrankensteinStage(); break;
         case 'longest-shortest-border': renderLongestShortestStage(); break;
         case 'shrink-wrapped': renderShrinkWrappedStage(); break;
+        case 'fourier-morph': renderFourierMorphStage(); break;
         case 'capital-constellation': renderCapitalConstellationStage(); break;
         case 'lat-lon-mindbender': if (r.done) renderLatLonStage(); break;
       }
@@ -2118,6 +2168,7 @@
         case 'frankenstein-neighbor': await initFrankensteinNeighbor(); break;
         case 'longest-shortest-border': initLongestShortestBorder(); break;
         case 'shrink-wrapped': initShrinkWrapped(); break;
+        case 'fourier-morph': initFourierMorph(); break;
         case 'capital-constellation': initCapitalConstellation(); break;
         case 'lat-lon-mindbender': initLatLonMindbender(); break;
         case 'flag-negative': await initFlagNegative(); break;
@@ -2322,23 +2373,27 @@
         .attr('stroke-width', hideSubBorders ? 0.5 : 1.1);
     }
 
-    // --- GAME 3: MIRROR COUNTRY ON AN AXIS (True Half-Mirror Symmetry) ---
+    // --- GAME 3: MIRROR COUNTRY ON AN AXIS (True Half-Mirror Symmetry, Centered + Optional Spin) ---
     function initMirrorAxis() {
       const target = pickWeighted(state.countries);
       const angle = Math.floor(Math.random() * 180);
       const side = Math.random() < 0.5 ? 1 : -1;
+      const spinAngle = state.prefs.mirrorSpin ? (30 + Math.floor(Math.random() * 300)) : 0;
 
       state.round = {
         type: 'mirror-axis',
         target,
         angle,
         side,
+        spinAngle,
         won: false,
         hintsUsed: 0,
         done: false
       };
 
-      document.getElementById('game-prompt-text').textContent = 'One half of this country is mirrored across a hidden axis. Identify the country.';
+      document.getElementById('game-prompt-text').textContent = spinAngle
+        ? 'One half of this country is mirrored across a hidden axis and spun. Identify the country.'
+        : 'One half of this country is mirrored across a hidden axis. Identify the country.';
       document.getElementById('btn-hint-label').textContent = 'Region & First Letter';
       renderMirrorStage();
     }
@@ -2352,8 +2407,6 @@
         return { coords, pf, area: d3.geoArea(pf), centroid: d3.geoCentroid(pf) };
       }).sort((a, b) => b.area - a.area);
       const main = polys[0];
-      // Keep the largest landmass + any large nearby sister islands (e.g. NZ North+South, Japan main islands)
-      // while dropping distant tiny oceanic islands (Chatham, Kermadec, French Guiana, Hawaii, etc.)
       const kept = polys.filter((p, idx) => {
         if (idx === 0) return true;
         if (p.area < main.area * 0.08) return false;
@@ -2366,16 +2419,34 @@
       return { primaryFeat, mainPolyFeat: main.pf };
     }
 
+    function extractProjectedRings(feature, proj) {
+      const rings = [];
+      const geom = feature?.geometry;
+      if (!geom) return rings;
+      const polys = geom.type === 'Polygon' ? [geom.coordinates]
+        : geom.type === 'MultiPolygon' ? geom.coordinates : [];
+      for (const poly of polys) {
+        const outer = poly[0];
+        if (!outer || outer.length < 4) continue;
+        const pts = [];
+        for (const ll of outer) {
+          const p = proj(ll);
+          if (p && isFinite(p[0]) && isFinite(p[1])) pts.push(p);
+        }
+        if (pts.length >= 4) rings.push(pts);
+      }
+      return rings;
+    }
+
     function renderMirrorStage() {
       const r = state.round;
       const stage = document.getElementById('stage-content');
       stage.innerHTML = '';
       const { w, h } = getStageSize();
       const { primaryFeat, mainPolyFeat } = getPrimaryLandmassForMirror(r.target.feature);
-      const proj = makeFittedProjection(primaryFeat, w, h, 54);
+      const proj = makeFittedProjection(primaryFeat, w, h, 56);
       const path = d3.geoPath(proj);
       const dStr = path(primaryFeat);
-      // Anchor mirror axis directly through the interior centroid of the largest landmass so it ALWAYS slices through land!
       const mainC = path.centroid(mainPolyFeat);
       const bounds = path.bounds(primaryFeat);
       const cx = isFinite(mainC[0]) ? mainC[0] : ((isFinite(bounds[0][0]) && isFinite(bounds[1][0])) ? (bounds[0][0] + bounds[1][0]) / 2 : w / 2);
@@ -2386,7 +2457,6 @@
       const clipId = 'mirror-half-clip';
       const defs = svg.append('defs');
       const cp = defs.append('clipPath').attr('id', clipId);
-      // Clip to one half-plane bounded by the mirror axis passing through (cx, cy) at angle r.angle
       cp.append('rect')
         .attr('x', -big)
         .attr('y', r.side > 0 ? -big : 0)
@@ -2394,9 +2464,57 @@
         .attr('height', big)
         .attr('transform', `translate(${cx},${cy}) rotate(${r.angle})`);
 
+      // Compute exact post-mirror & post-spin bounding box so silhouette is ALWAYS dead-center!
+      let fitTransform = '';
       if (!r.done) {
+        const rings = extractProjectedRings(primaryFeat, proj);
+        const radA = r.angle * Math.PI / 180;
+        const cosA = Math.cos(radA), sinA = Math.sin(radA);
+        const radS = (r.spinAngle || 0) * Math.PI / 180;
+        const cosS = Math.cos(radS), sinS = Math.sin(radS);
+
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        const pushSpun = (px, py) => {
+          const rx = cx + (px - cx) * cosS - (py - cy) * sinS;
+          const ry = cy + (px - cx) * sinS + (py - cy) * cosS;
+          if (rx < minX) minX = rx; if (rx > maxX) maxX = rx;
+          if (ry < minY) minY = ry; if (ry > maxY) maxY = ry;
+        };
+
+        for (const ring of rings) {
+          for (const [x, y] of ring) {
+            const dx = x - cx, dy = y - cy;
+            // Transform into mirror-axis frame where axis is X and kept half is y <= 0 (side > 0) or y >= 0 (side < 0)
+            const lx = dx * cosA + dy * sinA;
+            const ly = -dx * sinA + dy * cosA;
+            const onKeptSide = r.side > 0 ? (ly <= 0) : (ly >= 0);
+            if (onKeptSide) {
+              pushSpun(x, y);
+              // Exact reflection across mirror axis: (lx, -ly) back to world
+              const rlx = lx, rly = -ly;
+              const mx = cx + rlx * cosA - rly * sinA;
+              const my = cy + rlx * sinA + rly * cosA;
+              pushSpun(mx, my);
+            }
+          }
+        }
+        if (isFinite(minX) && maxX > minX + 4 && maxY > minY + 4) {
+          const bw = maxX - minX, bh = maxY - minY;
+          const midX = (minX + maxX) / 2, midY = (minY + maxY) / 2;
+          const pad = 50;
+          const sc = Math.min((w - pad * 2) / bw, (h - pad * 2) / bh, 1.45);
+          fitTransform = `translate(${w / 2},${h / 2}) scale(${sc}) translate(${-midX},${-midY})`;
+        }
+      }
+
+      const rootG = svg.append('g').attr('transform', fitTransform);
+
+      if (!r.done) {
+        const spinG = rootG.append('g')
+          .attr('transform', r.spinAngle ? `translate(${cx},${cy}) rotate(${r.spinAngle}) translate(${-cx},${-cy})` : '');
+
         // Original clipped half
-        svg.append('path')
+        spinG.append('path')
           .attr('d', dStr)
           .attr('clip-path', `url(#${clipId})`)
           .attr('fill', '#f59e0b')
@@ -2405,7 +2523,7 @@
           .attr('stroke-width', 0.8);
 
         // Mirrored copy of that exact half reflected across the axis
-        svg.append('g')
+        spinG.append('g')
           .attr('transform', `translate(${cx},${cy}) rotate(${r.angle}) scale(1,-1) rotate(${-r.angle}) translate(${-cx},${-cy})`)
           .append('path')
           .attr('d', dStr)
@@ -2414,76 +2532,245 @@
           .attr('fill-opacity', 0.92)
           .attr('stroke', '#f59e0b')
           .attr('stroke-width', 0.8);
+
+        // Dashed mirror axis line inside spinG so it rotates & centers with the silhouette
+        const rad = r.angle * Math.PI / 180;
+        const len = Math.max(w, h) * 1.5;
+        r.mirrorAxisEl = spinG.append('line')
+          .attr('x1', cx - Math.cos(rad) * len)
+          .attr('y1', cy - Math.sin(rad) * len)
+          .attr('x2', cx + Math.cos(rad) * len)
+          .attr('y2', cy + Math.sin(rad) * len)
+          .attr('stroke', '#818cf8')
+          .attr('stroke-width', 1.8)
+          .attr('stroke-dasharray', '7 5')
+          .attr('opacity', state.prefs.mirrorShowAxis ? 0.88 : 0);
+
+        if (r.spinAngle) {
+          const badge = document.createElement('div');
+          badge.className = 'absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-[#153147]/85 border border-white/15 text-[11px] font-bold text-amber-200 pointer-events-none';
+          badge.textContent = 'Mirrored + Spun';
+          stage.appendChild(badge);
+        }
       } else {
-        // Reveal true full country
-        svg.append('path')
+        // Reveal true full country dead-center
+        rootG.append('path')
           .attr('d', dStr)
           .attr('fill', r.won ? '#10b981' : '#f43f5e')
           .attr('fill-opacity', 0.85)
           .attr('stroke', '#0b1120')
           .attr('stroke-width', 1.4);
-      }
 
-      // Dashed mirror axis line drawn on top
-      const rad = r.angle * Math.PI / 180;
-      const len = Math.max(w, h);
-      r.mirrorAxisEl = svg.append('line')
-        .attr('x1', cx - Math.cos(rad) * len)
-        .attr('y1', cy - Math.sin(rad) * len)
-        .attr('x2', cx + Math.cos(rad) * len)
-        .attr('y2', cy + Math.sin(rad) * len)
-        .attr('stroke', '#818cf8')
-        .attr('stroke-width', 1.6)
-        .attr('stroke-dasharray', '6 6')
-        .attr('opacity', r.done ? 0.35 : 0.7)
-        .style('display', state.prefs.mirrorShowAxis ? '' : 'none');
-    }
+        const rad = r.angle * Math.PI / 180;
+        const len = Math.max(w, h);
+        r.mirrorAxisEl = rootG.append('line')
+          .attr('x1', cx - Math.cos(rad) * len)
+          .attr('y1', cy - Math.sin(rad) * len)
+          .attr('x2', cx + Math.cos(rad) * len)
+          .attr('y2', cy + Math.sin(rad) * len)
+          .attr('stroke', '#818cf8')
+          .attr('stroke-width', 1.8)
+          .attr('stroke-dasharray', '7 5')
+          .attr('opacity', 0.7);
 
-    // --- 1:10m HIGH-RES LAND BORDER DECODERS ---
-    function decode10mLines(encLines) {
-      return encLines.map(arr => {
-        const pts = [];
-        let x = arr[0], y = arr[1];
-        pts.push([x / 1000, y / 1000]);
-        for (let i = 2; i < arr.length; i += 2) {
-          x += arr[i];
-          y += arr[i + 1];
-          pts.push([x / 1000, y / 1000]);
-        }
-        return pts;
-      });
-    }
-
-    function count10mVertices(encLines) {
-      if (!encLines || !encLines.length) return 0;
-      let total = 0;
-      for (const arr of encLines) total += (arr.length >> 1);
-      return total;
-    }
-
-    function getSharedBorder10m(cA, cB) {
-      const store = window.EMBEDDED_BORDERS_10M;
-      if (!store || !cA || !cB || !cA.cca3 || !cB.cca3) return null;
-      const key = [cA.cca3, cB.cca3].sort().join('-');
-      const enc = store[key];
-      if (!enc || !enc.length) return null;
-      return { type: 'MultiLineString', coordinates: decode10mLines(enc) };
-    }
-
-    function getCountryLandBorders10m(country) {
-      const store = window.EMBEDDED_BORDERS_10M;
-      if (!store || !country || !country.cca3) return null;
-      const code = country.cca3;
-      const coords = [];
-      for (const key of Object.keys(store)) {
-        const [a, b] = key.split('-');
-        if (a === code || b === code) {
-          const decoded = decode10mLines(store[key]);
-          for (const line of decoded) coords.push(line);
+        if (r.spinAngle) {
+          const badge = document.createElement('div');
+          badge.className = 'absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-[#153147]/85 border border-white/15 text-[11px] font-bold text-emerald-200 pointer-events-none';
+          badge.textContent = `True North · Was spun ${r.spinAngle}°`;
+          stage.appendChild(badge);
         }
       }
-      if (!coords.length) return null;
-      return { type: 'MultiLineString', coordinates: coords };
+    }
+
+    // --- GAME 3B: FOURIER MORPH (Elliptic Fourier Descriptor Silhouette Compression) ---
+    // Exact Kuhl & Giardina (1982) closed-contour Elliptic Fourier Transform
+    function computeEllipticFourier(pts, maxK = 32) {
+      // Ensure closed polygon without consecutive duplicate vertices
+      const clean = [];
+      for (const p of pts) {
+        if (!clean.length || Math.hypot(p[0] - clean[clean.length - 1][0], p[1] - clean[clean.length - 1][1]) > 1e-4) {
+          clean.push(p);
+        }
+      }
+      if (clean.length < 4) return null;
+      if (Math.hypot(clean[0][0] - clean[clean.length - 1][0], clean[0][1] - clean[clean.length - 1][1]) > 1e-4) {
+        clean.push(clean[0]);
+      }
+      const m = clean.length - 1;
+      const dx = new Float64Array(m), dy = new Float64Array(m), dt = new Float64Array(m);
+      const t = new Float64Array(m + 1);
+      t[0] = 0;
+      for (let i = 0; i < m; i++) {
+        dx[i] = clean[i + 1][0] - clean[i][0];
+        dy[i] = clean[i + 1][1] - clean[i][1];
+        dt[i] = Math.hypot(dx[i], dy[i]) || 1e-6;
+        t[i + 1] = t[i] + dt[i];
+      }
+      const T = t[m];
+      if (T < 1e-4) return null;
+
+      // Exact DC offsets (a0, c0)
+      let a0 = 0, c0 = 0;
+      for (let i = 0; i < m; i++) {
+        const dt2 = t[i + 1] * t[i + 1] - t[i] * t[i];
+        const xi = clean[i][0] - (dx[i] / dt[i]) * t[i];
+        const eta = clean[i][1] - (dy[i] / dt[i]) * t[i];
+        a0 += (dx[i] / (2 * dt[i])) * dt2 + xi * dt[i];
+        c0 += (dy[i] / (2 * dt[i])) * dt2 + eta * dt[i];
+      }
+      a0 /= T;
+      c0 /= T;
+
+      const ak = new Float64Array(maxK + 1);
+      const bk = new Float64Array(maxK + 1);
+      const ck = new Float64Array(maxK + 1);
+      const dk = new Float64Array(maxK + 1);
+      const twoPi = 2 * Math.PI;
+      for (let k = 1; k <= maxK; k++) {
+        const coef = T / (2 * Math.PI * Math.PI * k * k);
+        let sa = 0, sb = 0, sc = 0, sd = 0;
+        for (let i = 0; i < m; i++) {
+          const ang1 = (twoPi * k * t[i + 1]) / T;
+          const ang0 = (twoPi * k * t[i]) / T;
+          const dCos = Math.cos(ang1) - Math.cos(ang0);
+          const dSin = Math.sin(ang1) - Math.sin(ang0);
+          const vx = dx[i] / dt[i];
+          const vy = dy[i] / dt[i];
+          sa += vx * dCos;
+          sb += vx * dSin;
+          sc += vy * dCos;
+          sd += vy * dSin;
+        }
+        ak[k] = coef * sa;
+        bk[k] = coef * sb;
+        ck[k] = coef * sc;
+        dk[k] = coef * sd;
+      }
+      return { a0, c0, ak, bk, ck, dk, T, maxK };
+    }
+
+    function reconstructEllipticFourier(efd, harmonics, numSamples = 220) {
+      const N = Math.max(1, Math.min(efd.maxK, harmonics));
+      const pts = [];
+      const twoPi = 2 * Math.PI;
+      for (let s = 0; s < numSamples; s++) {
+        const theta = (twoPi * s) / numSamples;
+        let x = efd.a0, y = efd.c0;
+        for (let k = 1; k <= N; k++) {
+          const c = Math.cos(k * theta);
+          const sn = Math.sin(k * theta);
+          x += efd.ak[k] * c + efd.bk[k] * sn;
+          y += efd.ck[k] * c + efd.dk[k] * sn;
+        }
+        pts.push([x, y]);
+      }
+      return pts;
+    }
+
+    function initFourierMorph() {
+      const target = pickWeighted(state.countries);
+      const startN = Number(state.prefs.fourierHarmonics) || 5;
+      const spinAngle = state.prefs.fourierSpin ? (30 + Math.floor(Math.random() * 300)) : 0;
+
+      state.round = {
+        type: 'fourier-morph',
+        target,
+        harmonics: startN,
+        startHarmonics: startN,
+        spinAngle,
+        won: false,
+        hintsUsed: 0,
+        done: false
+      };
+
+      document.getElementById('game-prompt-text').textContent = spinAngle
+        ? `This spun country silhouette is compressed to ${startN} Elliptic Fourier harmonics. Identify it!`
+        : `This country outline is compressed to ${startN} Elliptic Fourier harmonics. Identify the country!`;
+      document.getElementById('btn-hint-label').textContent = 'Add Harmonics';
+      renderFourierMorphStage();
+    }
+
+    function renderFourierMorphStage() {
+      const r = state.round;
+      const stage = document.getElementById('stage-content');
+      stage.innerHTML = '';
+      const { w, h } = getStageSize();
+      const { primaryFeat } = getPrimaryLandmassForMirror(r.target.feature);
+      const proj = makeFittedProjection(primaryFeat, w, h, 56);
+      const path = d3.geoPath(proj);
+      const trueDStr = path(primaryFeat);
+
+      const rings = extractProjectedRings(primaryFeat, proj);
+      const efds = rings.map(ring => computeEllipticFourier(ring, 32)).filter(Boolean);
+      const reconRings = efds.map(efd => reconstructEllipticFourier(efd, r.harmonics, 220));
+
+      // Compute exact centered fit transform (including optional spin while guessing)
+      const cx = w / 2, cy = h / 2;
+      const activeSpin = r.done ? 0 : (r.spinAngle || 0);
+      const radS = activeSpin * Math.PI / 180;
+      const cosS = Math.cos(radS), sinS = Math.sin(radS);
+
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      const sampleSets = r.done ? rings.concat(reconRings) : reconRings;
+      for (const ring of sampleSets) {
+        for (const [x, y] of ring) {
+          const rx = cx + (x - cx) * cosS - (y - cy) * sinS;
+          const ry = cy + (x - cx) * sinS + (y - cy) * cosS;
+          if (rx < minX) minX = rx; if (rx > maxX) maxX = rx;
+          if (ry < minY) minY = ry; if (ry > maxY) maxY = ry;
+        }
+      }
+
+      let fitTransform = '';
+      if (isFinite(minX) && maxX > minX + 4 && maxY > minY + 4) {
+        const bw = maxX - minX, bh = maxY - minY;
+        const midX = (minX + maxX) / 2, midY = (minY + maxY) / 2;
+        const pad = 48;
+        const sc = Math.min((w - pad * 2) / bw, (h - pad * 2) / bh, 1.45);
+        fitTransform = `translate(${w / 2},${h / 2}) scale(${sc}) translate(${-midX},${-midY})`;
+      }
+
+      const svg = d3.select(stage).append('svg').attr('class', 'map-svg').attr('viewBox', `0 0 ${w} ${h}`);
+      const rootG = svg.append('g').attr('transform', fitTransform);
+      const spinG = rootG.append('g')
+        .attr('transform', activeSpin ? `translate(${cx},${cy}) rotate(${activeSpin}) translate(${-cx},${-cy})` : '');
+
+      const fourierD = reconRings.map(pts =>
+        'M' + pts.map(p => `${p[0].toFixed(2)},${p[1].toFixed(2)}`).join('L') + 'Z'
+      ).join(' ');
+
+      if (!r.done) {
+        spinG.append('path')
+          .attr('d', fourierD)
+          .attr('fill', '#a78bfa')
+          .attr('fill-opacity', 0.86)
+          .attr('stroke', '#ede9fe')
+          .attr('stroke-width', 2)
+          .attr('stroke-linejoin', 'round');
+      } else {
+        // Show true crisp country overlaid with dashed Fourier approximation!
+        spinG.append('path')
+          .attr('d', trueDStr)
+          .attr('fill', r.won ? '#10b981' : '#f43f5e')
+          .attr('fill-opacity', 0.82)
+          .attr('stroke', '#0b1120')
+          .attr('stroke-width', 1.4);
+
+        spinG.append('path')
+          .attr('d', fourierD)
+          .attr('fill', 'none')
+          .attr('stroke', '#c4b5fd')
+          .attr('stroke-width', 2.2)
+          .attr('stroke-dasharray', '6 4')
+          .attr('opacity', 0.92);
+      }
+
+      const badge = document.createElement('div');
+      badge.className = 'absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-[#153147]/85 border border-white/15 text-[11px] font-bold text-violet-200 pointer-events-none';
+      badge.textContent = r.done
+        ? `Harmonics: N = ${r.harmonics}${r.spinAngle ? ` · Was spun ${r.spinAngle}°` : ''} · Dashed = Fourier`
+        : `Harmonics: N = ${r.harmonics}${r.spinAngle ? ' · Spun' : ''}`;
+      stage.appendChild(badge);
     }
 
     // --- GAME 4: NAME BORDERS OF TWO ADJACENT COUNTRIES ---
@@ -7702,6 +7989,7 @@
           if (r.type === 'detached-pieces') renderDetachedPiecesStage();
           if (r.type === 'rotated-silhouette') renderRotatedSilhouetteStage();
           if (r.type === 'shrink-wrapped') renderShrinkWrappedStage();
+          if (r.type === 'fourier-morph') renderFourierMorphStage();
           if (r.type === 'flag-negative') renderFlagNegativeStage();
           if (r.type === 'flag-colorblind') renderFlagColorblindStage();
           const pts = computeRoundPts(r);
@@ -7722,6 +8010,7 @@
             if (r.type === 'detached-pieces') renderDetachedPiecesStage();
             if (r.type === 'rotated-silhouette') renderRotatedSilhouetteStage();
             if (r.type === 'shrink-wrapped') renderShrinkWrappedStage();
+          if (r.type === 'fourier-morph') renderFourierMorphStage();
             if (r.type === 'flag-negative') renderFlagNegativeStage();
             if (r.type === 'flag-colorblind') renderFlagColorblindStage();
             recordLoss(`<div class="text-sm font-bold text-rose-300">Out of tries! Answer was ${r.target.name}</div>
@@ -7800,6 +8089,17 @@
       if (r.type === 'nth-non-border') {
         const ans = r.answer.country;
         setFeedback(`<div class="text-xs text-amber-300 font-semibold">Hint: Located in <strong>${ans.region}</strong>, starts with <strong>"${ans.name[0]}"</strong> (~${r.answer.distKm} km away).</div>`, 'warn');
+        return;
+      }
+      if (r.type === 'fourier-morph') {
+        const nextN = r.harmonics < 8 ? r.harmonics + 4 : Math.min(32, r.harmonics * 2);
+        r.harmonics = nextN;
+        renderFourierMorphStage();
+        let extra = '';
+        if (r.hintsUsed >= 2) extra += ` · Region: <strong>${r.target.region}</strong>`;
+        if (r.hintsUsed >= 3) extra += ` · Starts with <strong>"${r.target.name[0]}"</strong>`;
+        setFeedback(`<div class="text-xs text-amber-300 font-semibold">Sharpened to <strong>N = ${r.harmonics}</strong> Elliptic Fourier harmonics${extra}!</div>`, 'warn');
+        if (r.harmonics >= 32 && r.hintsUsed >= 3) document.getElementById('btn-hint').disabled = true;
         return;
       }
       if (r.type === 'rotated-silhouette') {
@@ -7908,6 +8208,7 @@
         if (r.type === 'detached-pieces') renderDetachedPiecesStage();
         if (r.type === 'rotated-silhouette') renderRotatedSilhouetteStage();
         if (r.type === 'shrink-wrapped') renderShrinkWrappedStage();
+          if (r.type === 'fourier-morph') renderFourierMorphStage();
         if (r.type === 'flag-negative') renderFlagNegativeStage();
         if (r.type === 'flag-colorblind') renderFlagColorblindStage();
         recordLoss(`<div class="text-sm font-bold text-rose-300">Revealed: ${r.target.name}</div>`);
