@@ -110,7 +110,7 @@
       scrollbar-color: #c2b69f transparent;
     }
     .mirror-smooth {
-      transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: none;
     }
     .pulse-ring {
       animation: pulseRing 1.4s ease-out infinite;
@@ -141,6 +141,24 @@
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
+  <!-- Shared CVD SVG color filters for Flag Chaos Overlays (Machado et al., 2009) -->
+  <svg id="overlay-cvd-defs" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;">
+    <defs>
+      <filter id="ov-cvd-protanopia" color-interpolation-filters="linearRGB">
+        <feColorMatrix type="matrix" values="0.152286 1.052583 -0.204868 0 0  0.114503 0.786281 0.099216 0 0  -0.003882 -0.048116 1.051998 0 0  0 0 0 1 0"/>
+      </filter>
+      <filter id="ov-cvd-deuteranopia" color-interpolation-filters="linearRGB">
+        <feColorMatrix type="matrix" values="0.367322 0.860646 -0.227968 0 0  0.280085 0.672501 0.047413 0 0  -0.011820 0.042940 0.968881 0 0  0 0 0 1 0"/>
+      </filter>
+      <filter id="ov-cvd-tritanopia" color-interpolation-filters="linearRGB">
+        <feColorMatrix type="matrix" values="1.255528 -0.076749 -0.178779 0 0  -0.078411 0.930809 0.147602 0 0  0.004733 0.691367 0.303900 0 0  0 0 0 1 0"/>
+      </filter>
+      <filter id="ov-cvd-achromatopsia" color-interpolation-filters="linearRGB">
+        <feColorMatrix type="matrix" values="0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0 0 0 1 0"/>
+      </filter>
+    </defs>
+  </svg>
+
   <!-- Top Bar -->
   <header class="sticky top-0 z-40 bg-[#fffdf8]/95 backdrop-blur border-b-2 border-[#e2d8c5]">
     <div class="max-w-5xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
@@ -511,6 +529,7 @@
       { id: 'rotated-silhouette', group: 'map', icon: 'rotate-cw', title: 'Spin Doctor', short: 'Rotated outline', desc: 'Country silhouette spun to a random compass angle with North hidden.', rating: 3, ratingLabel: 'Medium' },
       { id: 'nth-closest-capital', group: 'map', icon: 'compass', title: 'Capital Hop', short: 'Nth closest capital', desc: 'No map! Name the 1st–5th closest foreign capital to a country’s border.', rating: 4, ratingLabel: 'Tricky' },
       { id: 'shrink-wrapped', group: 'map', icon: 'hexagon', title: 'Gift-Wrapped', short: 'Convex hull outline', desc: 'Only the country’s rubber-band convex hull is shown. Name the nation.', rating: 4, ratingLabel: 'Tricky' },
+      { id: 'capital-voronoi', group: 'map', icon: 'network', title: 'Capital Turf', short: 'Closest-capital Voronoi', desc: 'Landmasses redrawn by nearest capital—island nations get only their capital’s single island.', rating: 4, ratingLabel: 'Tricky' },
       { id: 'fourier-morph', group: 'map', icon: 'activity', title: 'Fourier Morph', short: 'Elliptic Fourier blob', desc: 'Country outline compressed to low-order Elliptic Fourier harmonics. Sharpen with hints!', rating: 4, ratingLabel: 'Tricky' },
       { id: 'circle-approx', group: 'map', icon: 'circle-dot', title: 'Bubble Atlas', short: 'Overlapping circles', desc: 'Country silhouette approximated by a handful of overlapping circles. Add circles with hints!', rating: 4, ratingLabel: 'Tricky' },
       { id: 'detached-pieces', group: 'map', icon: 'map', title: 'Island Scatter', short: 'Islands & exclaves', desc: 'Mainland erased—identify the country from only its islands and exclaves.', rating: 4, ratingLabel: 'Tricky' },
@@ -942,7 +961,7 @@
       'antipode-country', 'capital-triangulation', 'nth-closest-capital', 'nth-non-border',
       'border-only', 'coastline-only', 'detached-pieces',
       'rotated-silhouette', 'frankenstein-neighbor', 'longest-shortest-border',
-      'shrink-wrapped', 'fourier-morph', 'circle-approx', 'capital-constellation'
+      'shrink-wrapped', 'fourier-morph', 'circle-approx', 'capital-constellation', 'capital-voronoi'
     ]);
 
     function isGlobeActive() {
@@ -986,16 +1005,19 @@
           });
         }
         if (pointsOk && isFinite(sc) && sc > 0 && sc < 1e7 && isFinite(tr[0]) && isFinite(tr[1])) {
+          if (state.round) state.round._ovLastProj = ortho;
           return ortho;
         }
         // Fallback for multi-hemisphere features that exceed 90 deg clip
         const aea = d3.geoAzimuthalEqualArea().rotate([-lon, -lat]);
         aea.fitExtent([[pad, pad], [width - pad, height - pad]], geojson);
+        if (state.round) state.round._ovLastProj = aea;
         return aea;
       }
 
       const proj = d3.geoMercator().rotate([-lon, 0]);
       proj.fitExtent([[pad, pad], [width - pad, height - pad]], geojson);
+      if (state.round) state.round._ovLastProj = proj;
       return proj;
     }
 
@@ -1305,6 +1327,16 @@
             <path d="M21,28 C21,15 36,12 52,14 C65,16 69,27 62,38 C55,47 36,47 25,41 C20,38 21,33 21,28 Z" fill="#a78bfa" fill-opacity="0.72" stroke="#e9d5ff" stroke-width="1.8"/>
             <text x="42" y="31" text-anchor="middle" fill="#fff" font-size="8" font-weight="800">N=5</text>
           `);
+        case 'capital-voronoi':
+          return box(`
+            <path d="M12,16 L36,10 L66,14 L74,36 L54,48 L18,44 Z" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+            <path d="M36,10 L58,13 L50,36 L26,34 Z" fill="#14b8a6" fill-opacity="0.72" stroke="#fbbf24" stroke-width="1.6" stroke-dasharray="3 2"/>
+            <line x1="18" y1="30" x2="26" y2="34" stroke="#fbbf24" stroke-width="1.2" opacity="0.6"/>
+            <line x1="50" y1="36" x2="68" y2="42" stroke="#fbbf24" stroke-width="1.2" opacity="0.6"/>
+            <circle cx="42" cy="23" r="2.8" fill="#f97316" stroke="#fff" stroke-width="1"/>
+            <circle cx="20" cy="22" r="1.8" fill="#94a3b8"/>
+            <circle cx="63" cy="28" r="1.8" fill="#94a3b8"/>
+          `);
         case 'shrink-wrapped':
           // Country silhouette with rubber-band convex hull stretched around its outer tips!
           return box(`
@@ -1565,6 +1597,602 @@
       openSettingsModal(g, false);
     }
 
+
+    // =========================================================================
+    // CHAOS OVERLAYS MATRIX (PER-GAME MODIFIERS & SUB-OPTIONS)
+    // =========================================================================
+    const GAME_OVERLAYS = {
+      // Map & Borders (12 eligible games)
+      'fourier-morph':         ['spin', 'mirror', 'mashup'],
+      'circle-approx':         ['spin', 'mirror', 'mashup'],
+      'shrink-wrapped':        ['spin', 'mirror', 'mashup'],
+      'border-only':           ['spin', 'mirror', 'mashup'],
+      'coastline-only':        ['spin', 'mirror', 'mashup'],
+      'combine-adjacent':      ['spin', 'mirror', 'strip'],
+      'partial-subdivision':   ['spin', 'mirror'],
+      'frankenstein-neighbor': ['spin', 'mirror'],
+      'capital-constellation': ['spin', 'mirror'],
+      'detached-pieces':       ['spin', 'mirror'],
+      'capital-voronoi':       ['spin', 'mirror'],
+      'shared-border':         ['spin', 'mirror'],
+      // Flag Puzzles (5 eligible games)
+      'flag-hybrid':           ['negative', 'cvd', 'flagSpin'],
+      'historic-flags':        ['negative', 'cvd', 'flagSpin', 'macro'],
+      'flag-zoom':             ['negative', 'cvd', 'flagSpin'],
+      'flag-missing':          ['negative', 'cvd'],
+      'flag-color-pies':       ['negative', 'cvd']
+    };
+
+    const OVERLAY_META = {
+      spin:     { label: 'Spin', desc: 'Random compass rotation' },
+      mirror:   { label: 'Half-Slice Mirror', desc: 'Slice in half & reflect across a hidden axis' },
+      mashup:   { label: 'Border Mashup', desc: 'Fuse 2–5 bordering countries' },
+      strip:    { label: 'Outline Strip', desc: 'Borders-only or coastlines-only' },
+      negative: { label: 'Photo Negative', desc: 'Invert RGB colors' },
+      cvd:      { label: 'Chroma Lens', desc: 'Color-blind vision filter' },
+      flagSpin: { label: 'Spin / Flip', desc: 'Rotate or mirror flag' },
+      macro:    { label: 'Macro Zoom', desc: 'Tight zoomed crop' }
+    };
+
+    function getGameOverlays(gameId) {
+      if (!state.prefs.overlays) state.prefs.overlays = {};
+      if (!state.prefs.overlays[gameId]) {
+        state.prefs.overlays[gameId] = {
+          spin: false,
+          mirror: false,
+          mashup: false,
+          mashupN: 2,
+          strip: 'none',
+          negative: false,
+          cvd: false,
+          cvdMode: 'random',
+          flagSpin: false,
+          flagSpinMode: 'random',
+          macro: false
+        };
+      }
+      return state.prefs.overlays[gameId];
+    }
+
+    function getActiveOverlayList(gameId) {
+      const allowed = GAME_OVERLAYS[gameId] || [];
+      const ov = getGameOverlays(gameId);
+      const list = [];
+      for (const key of allowed) {
+        if (key === 'strip') {
+          if (ov.strip && ov.strip !== 'none') list.push(key);
+        } else if (ov[key]) {
+          list.push(key);
+        }
+      }
+      return list;
+    }
+
+    // Verify that a multi-country cluster has a strict center-axis mirror cut where EVERY country stays visible (>= minFrac)
+    function clusterHasValidCenterMirrorCut(cluster, minFrac = 0.28) {
+      if (!Array.isArray(cluster) || cluster.length < 2) return true;
+      try {
+        const fc = { type: 'FeatureCollection', features: cluster.map(c => c.feature).filter(Boolean) };
+        const proj = makeFittedProjection(fc, 600, 420, 36);
+        const path = d3.geoPath(proj);
+        const b = path.bounds(fc);
+        if (!b || !isFinite(b[0][0]) || !isFinite(b[1][0])) return true;
+        const cx = (b[0][0] + b[1][0]) / 2;
+        const cy = (b[0][1] + b[1][1]) / 2;
+        const perCountry = cluster.map(c => {
+          const out = [];
+          const geom = c.feature?.geometry;
+          if (!geom) return out;
+          const rings = geom.type === 'Polygon' ? [geom.coordinates[0]]
+            : geom.type === 'MultiPolygon' ? geom.coordinates.map(p => p[0]) : [];
+          const total = rings.reduce((s, r) => s + (r ? r.length : 0), 0);
+          const step = Math.max(1, Math.floor(total / 48));
+          for (const rg of rings) {
+            if (!rg) continue;
+            for (let i = 0; i < rg.length; i += step) {
+              const p = proj(rg[i]);
+              if (p && isFinite(p[0]) && isFinite(p[1])) out.push(p);
+            }
+          }
+          return out;
+        });
+        if (perCountry.some(pts => !pts.length)) return false;
+        for (let k = 0; k < 36; k++) {
+          const rA = (k * 5) * Math.PI / 180;
+          const cA = Math.cos(rA), sA = Math.sin(rA);
+          for (const side of [1, -1]) {
+            let allOk = true;
+            for (const pts of perCountry) {
+              let kept = 0;
+              for (const [x, y] of pts) {
+                const ly = -(x - cx) * sA + (y - cy) * cA;
+                if (side > 0 ? (ly <= 0) : (ly >= 0)) kept++;
+              }
+              if (kept / pts.length < minFrac) { allOk = false; break; }
+            }
+            if (allOk) return true;
+          }
+        }
+        return false;
+      } catch (_) { return true; }
+    }
+
+    function pickAdjacentCluster(countPref = 2, filterFn = null) {
+      const targetN = countPref === 0 ? (2 + Math.floor(Math.random() * 3)) : Math.max(2, Math.min(5, Number(countPref) || 2));
+      const landed = state.countries.filter(c => c.topoNeighborIndices.length >= 1 && (!filterFn || filterFn(c)));
+      const idxToCountry = new Map(state.countries.map(c => [c.topoIndex, c]));
+
+      const needMirrorValid = !!(state.activeGame && getGameOverlays(state.activeGame.id)?.mirror);
+      let cluster = [];
+      for (let attempt = 0; attempt < (needMirrorValid ? 140 : 55); attempt++) {
+        if (!landed.length) break;
+        const start = pickWeighted(landed);
+        const picked = [start];
+        const pickedSet = new Set([start.ccn3]);
+        for (let step = 1; step < targetN; step++) {
+          const frontier = [];
+          picked.forEach(p => {
+            p.topoNeighborIndices.forEach(ni => {
+              const nb = idxToCountry.get(ni);
+              if (nb && !pickedSet.has(nb.ccn3) && !isCountryUsedInSession(nb) && (!filterFn || filterFn(nb))) {
+                frontier.push(nb);
+              }
+            });
+          });
+          if (!frontier.length) break;
+          const next = pickWeighted(frontier);
+          picked.push(next);
+          pickedSet.add(next.ccn3);
+        }
+        if (picked.length === targetN && (!needMirrorValid || clusterHasValidCenterMirrorCut(picked, targetN >= 4 ? 0.24 : 0.28))) { cluster = picked; break; }
+      }
+      if (cluster.length < 2) {
+        for (const c of landed) {
+          const nb = c.topoNeighborIndices.map(ni => idxToCountry.get(ni)).find(Boolean);
+          if (nb) { cluster = [c, nb]; break; }
+        }
+      }
+      const selectedGeoms = cluster.map(c => state.worldTopo.objects.countries.geometries[c.topoIndex]).filter(Boolean);
+      const mergedGeo = topojson.merge(state.worldTopo, selectedGeoms);
+      const mergedFeat = { type: 'Feature', properties: { name: cluster.map(c => c.name).join(' + ') }, geometry: mergedGeo };
+      return { cluster, mergedGeo, mergedFeat };
+    }
+
+    function drawClusterRevealOverlay(svg, path, r) {
+      if (!r || !Array.isArray(r.targets) || r.targets.length < 2) return;
+      svg.selectAll('path.ov-cluster-country')
+        .data(r.targets)
+        .enter().append('path')
+        .attr('class', 'ov-cluster-country')
+        .attr('d', d => path(d.feature))
+        .attr('fill', d => r.found && r.found.has(d.ccn3) ? '#10b981' : '#f43f5e')
+        .attr('fill-opacity', 0.45)
+        .attr('stroke', '#0b1120')
+        .attr('stroke-width', 1.4);
+
+      svg.selectAll('text.ov-cluster-label')
+        .data(r.targets)
+        .enter().append('text')
+        .attr('class', 'ov-cluster-label')
+        .attr('x', d => { const c = path.centroid(d.feature); return isFinite(c[0]) ? c[0] : -999; })
+        .attr('y', d => { const c = path.centroid(d.feature); return isFinite(c[1]) ? c[1] : -999; })
+        .attr('text-anchor', 'middle')
+        .attr('fill', '#ffffff')
+        .attr('stroke', '#0b1120')
+        .attr('stroke-width', 3)
+        .attr('paint-order', 'stroke')
+        .attr('font-size', '11px')
+        .attr('font-weight', '800')
+        .text(d => d.name);
+    }
+
+    let _ovApplying = false;
+    function applyActiveOverlaysToStage() {
+      if (_ovApplying) return;
+      const r = state.round;
+      const stage = document.getElementById('stage-content');
+      if (!r || !stage) return;
+      const allowed = GAME_OVERLAYS[r.type];
+      if (!allowed) return;
+      _ovApplying = true;
+      try {
+        const isMap = state.currentGame?.group === 'map';
+        if (isMap) {
+          const svg = stage.querySelector('svg.map-svg');
+          if (svg) {
+            svg.style.transformOrigin = '50% 50%';
+            svg.style.transition = 'none';
+
+            // Apply centered half-axis mirror both during play AND on reveal (sticking to the mirrored image!)
+            if (r.overlayMirror && svg.dataset.ovMirrored !== '1') {
+              const ns = 'http://www.w3.org/2000/svg';
+              const vb = (svg.getAttribute('viewBox') || '0 0 600 420').split(/[\s,]+/).map(Number);
+              const vx = vb[0] || 0, vy = vb[1] || 0, vw = vb[2] || 600, vh = vb[3] || 420;
+              const big = Math.max(vw, vh) * 3;
+
+              // Collect foreground sample points in root SVG coordinates before wrapping
+              const pts = [];
+              let fMinX = Infinity, fMinY = Infinity, fMaxX = -Infinity, fMaxY = -Infinity;
+              try {
+                const svgCtmInv = svg.getScreenCTM() ? svg.getScreenCTM().inverse() : null;
+                const toRoot = (el, x, y) => {
+                  if (svgCtmInv && el.getScreenCTM) {
+                    const m = svgCtmInv.multiply(el.getScreenCTM());
+                    return [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f];
+                  }
+                  return [x, y];
+                };
+                const fgEls = svg.querySelectorAll('path, circle, polygon, polyline, rect, line');
+                fgEls.forEach(el => {
+                  if (el.closest('defs') || el.classList.contains('globe-bg') || el.classList.contains('graticule')) return;
+                  const bb = el.getBBox();
+                  if (!bb || (bb.width <= 0 && bb.height <= 0)) return;
+                  if (bb.width >= vw * 0.96 && bb.height >= vh * 0.96) return;
+                  const corners = [
+                    toRoot(el, bb.x, bb.y),
+                    toRoot(el, bb.x + bb.width, bb.y),
+                    toRoot(el, bb.x, bb.y + bb.height),
+                    toRoot(el, bb.x + bb.width, bb.y + bb.height)
+                  ];
+                  for (const [rx, ry] of corners) {
+                    if (!isFinite(rx) || !isFinite(ry)) continue;
+                    if (rx < fMinX) fMinX = rx; if (rx > fMaxX) fMaxX = rx;
+                    if (ry < fMinY) fMinY = ry; if (ry > fMaxY) fMaxY = ry;
+                  }
+                  if (el.tagName.toLowerCase() === 'path' && el.getTotalLength) {
+                    const len = el.getTotalLength();
+                    if (len > 0) {
+                      const steps = Math.min(48, Math.max(12, Math.round(len / 14)));
+                      for (let k = 0; k <= steps; k++) {
+                        const p = el.getPointAtLength((len * k) / steps);
+                        pts.push(toRoot(el, p.x, p.y));
+                      }
+                      return;
+                    }
+                  }
+                  pts.push(...corners, toRoot(el, bb.x + bb.width / 2, bb.y + bb.height / 2));
+                });
+              } catch (_) {}
+
+              // Reuse stable mirror pivot (cx, cy) across play -> reveal so image never jumps!
+              let cx = isFinite(r._ovMirrorCx) ? r._ovMirrorCx : (vx + vw / 2);
+              let cy = isFinite(r._ovMirrorCy) ? r._ovMirrorCy : (vy + vh / 2);
+              if (!isFinite(r._ovMirrorCx) && isFinite(fMinX) && fMaxX > fMinX + 4 && fMaxY > fMinY + 4) {
+                cx = (fMinX + fMaxX) / 2;
+                cy = (fMinY + fMaxY) / 2;
+                r._ovMirrorCx = cx;
+                r._ovMirrorCy = cy;
+              }
+
+              // Sample projected polygon vertices per target country so EVERY country in a 2-5 country cluster
+              // is guaranteed to stay visible on the kept half AND its reveal label lands on visible land!
+              const sampleFeatPts = (feat, projFn, maxN = 72) => {
+                const out = [];
+                if (!feat || !feat.geometry || !projFn) return out;
+                const geom = feat.geometry;
+                const rings = [];
+                if (geom.type === 'Polygon') {
+                  if (geom.coordinates[0]) rings.push(geom.coordinates[0]);
+                } else if (geom.type === 'MultiPolygon') {
+                  geom.coordinates.forEach(poly => { if (poly[0]) rings.push(poly[0]); });
+                }
+                const totalVerts = rings.reduce((s, rg) => s + rg.length, 0);
+                const step = Math.max(1, Math.floor(totalVerts / maxN));
+                for (const rg of rings) {
+                  for (let i = 0; i < rg.length; i += step) {
+                    const p = projFn(rg[i]);
+                    if (p && isFinite(p[0]) && isFinite(p[1])) out.push([p[0], p[1]]);
+                  }
+                }
+                if (!out.length) {
+                  try {
+                    const c = d3.geoPath(projFn).centroid(feat);
+                    if (c && isFinite(c[0]) && isFinite(c[1])) out.push([c[0], c[1]]);
+                  } catch (_) {}
+                }
+                return out;
+              };
+
+              const perCountryPts = (Array.isArray(r.targets) && r.targets.length >= 2 && r._ovLastProj)
+                ? r.targets.map((t, idx) => {
+                    let pts = [];
+                    if (r.type === 'frankenstein-neighbor' && !r.done && r.subA && r.subB) {
+                      const subs = idx === 0 ? r.subA : r.subB;
+                      subs.forEach(sf => { pts.push(...sampleFeatPts(sf, r._ovLastProj, 24)); });
+                    } else {
+                      pts = sampleFeatPts(t.feature, r._ovLastProj, 72);
+                    }
+                    return { name: t.name, norm: normalizeStr(t.name), pts };
+                  }).filter(c => c.pts.length > 0)
+                : [];
+
+              if (!r._ovMirrorAxisLocked && perCountryPts.length >= 2) {
+                const allCPts = perCountryPts.flatMap(c => c.pts);
+                let bestCx = cx, bestCy = cy;
+                let bestAng = Number(r.overlayMirrorAngle) || 0;
+                let bestSide = r.overlayMirrorSide >= 0 ? 1 : -1;
+                let bestTier = -1, bestScore = -Infinity;
+                const baseAng = bestAng;
+                const radius = Math.max(40, Math.hypot((fMaxX - fMinX) || 200, (fMaxY - fMinY) || 200) * 0.5);
+                const offsets = [0]; // Always slice strictly through the exact center (cx, cy), matching Mirror Atlas
+
+                for (let k = 0; k < 36; k++) {
+                  const candAng = (baseAng + k * 5) % 180;
+                  const rA = candAng * Math.PI / 180;
+                  const cA = Math.cos(rA), sA = Math.sin(rA);
+                  // Normal unit vector perpendicular to the axis
+                  const nx = -sA, ny = cA;
+                  for (const offFrac of offsets) {
+                    const candCx = cx + nx * (offFrac * radius);
+                    const candCy = cy + ny * (offFrac * radius);
+                    for (const candSide of [1, -1]) {
+                      let minCFrac = 1.0, sumCFrac = 0;
+                      for (const c of perCountryPts) {
+                        let ck = 0;
+                        for (const [x, y] of c.pts) {
+                          const ly = -(x - candCx) * sA + (y - candCy) * cA;
+                          if (candSide > 0 ? (ly <= 0) : (ly >= 0)) ck++;
+                        }
+                        const cf = ck / c.pts.length;
+                        if (cf < minCFrac) minCFrac = cf;
+                        sumCFrac += cf;
+                      }
+                      let totalKept = 0;
+                      for (const [x, y] of allCPts) {
+                        const ly = -(x - candCx) * sA + (y - candCy) * cA;
+                        if (candSide > 0 ? (ly <= 0) : (ly >= 0)) totalKept++;
+                      }
+                      const totalFrac = totalKept / allCPts.length;
+                      // Tier 2: every country >= 30% visible AND balanced mirror cut (35%..78%)
+                      // Tier 1: every country >= 20% visible AND cut (25%..88%)
+                      // Tier 0: fallback maximizing worst-country visibility
+                      let tier = 0;
+                      if (minCFrac >= 0.30 && totalFrac >= 0.35 && totalFrac <= 0.78) tier = 2;
+                      else if (minCFrac >= 0.20 && totalFrac >= 0.25 && totalFrac <= 0.88) tier = 1;
+                      const bal = 1 - Math.abs(totalFrac - 0.55);
+                      const score = (tier > 0)
+                        ? (bal * 100 + minCFrac * 60 - Math.abs(offFrac) * 18)
+                        : (minCFrac * 200 + bal * 40 - Math.abs(offFrac) * 10);
+                      if (tier > bestTier || (tier === bestTier && score > bestScore)) {
+                        bestTier = tier;
+                        bestScore = score;
+                        bestCx = candCx;
+                        bestCy = candCy;
+                        bestAng = candAng;
+                        bestSide = candSide;
+                      }
+                    }
+                  }
+                }
+                cx = bestCx;
+                cy = bestCy;
+                r._ovMirrorCx = cx;
+                r._ovMirrorCy = cy;
+                r.overlayMirrorAngle = bestAng;
+                r.overlayMirrorSide = bestSide;
+                r._ovMirrorAxisLocked = true;
+              }
+              const ang = Number(r.overlayMirrorAngle) || 0;
+              const side = r.overlayMirrorSide >= 0 ? 1 : -1;
+              const radA = ang * Math.PI / 180;
+              const cosA = Math.cos(radA), sinA = Math.sin(radA);
+
+              // Compute exact post-mirror bounding box so mirrored shape is ALWAYS dead-center!
+              let fitTransform = r._ovMirrorFit || '';
+              if (!fitTransform && pts.length) {
+                let mMinX = Infinity, mMinY = Infinity, mMaxX = -Infinity, mMaxY = -Infinity;
+                const pushP = (px, py) => {
+                  if (px < mMinX) mMinX = px; if (px > mMaxX) mMaxX = px;
+                  if (py < mMinY) mMinY = py; if (py > mMaxY) mMaxY = py;
+                };
+                for (const [x, y] of pts) {
+                  const dx = x - cx, dy = y - cy;
+                  const lx = dx * cosA + dy * sinA;
+                  const ly = -dx * sinA + dy * cosA;
+                  const onKept = side > 0 ? (ly <= 0) : (ly >= 0);
+                  if (onKept) {
+                    pushP(x, y);
+                    const mx = cx + lx * cosA + ly * sinA;
+                    const my = cy + lx * sinA - ly * cosA;
+                    pushP(mx, my);
+                  }
+                }
+                if (isFinite(mMinX) && mMaxX > mMinX + 4 && mMaxY > mMinY + 4) {
+                  const bw = mMaxX - mMinX, bh = mMaxY - mMinY;
+                  const midX = (mMinX + mMaxX) / 2, midY = (mMinY + mMaxY) / 2;
+                  const pad = Math.min(vw, vh) * 0.11;
+                  const sc = Math.min((vw - pad * 2) / bw, (vh - pad * 2) / bh, 1.35);
+                  fitTransform = `translate(${vx + vw / 2},${vy + vh / 2}) scale(${sc}) translate(${-midX},${-midY})`;
+                  r._ovMirrorFit = fitTransform;
+                }
+              }
+
+              const defsEl = document.createElementNS(ns, 'defs');
+              defsEl.setAttribute('id', 'ov-mirror-defs');
+              const srcG = document.createElementNS(ns, 'g');
+              srcG.setAttribute('id', 'ov-mirror-src');
+
+              // Keep <text> labels outside mirror reflection so reveal labels stay readable!
+              const textNodes = [];
+              const toMove = Array.from(svg.childNodes).filter(n => {
+                if (n.nodeType === 1) {
+                  const tag = n.tagName.toLowerCase();
+                  if (tag === 'defs') return false;
+                  if (tag === 'text') { textNodes.push(n); return false; }
+                }
+                return true;
+              });
+              toMove.forEach(n => srcG.appendChild(n));
+
+              const clipPath = document.createElementNS(ns, 'clipPath');
+              clipPath.setAttribute('id', 'ov-mirror-clip');
+              const clipRect = document.createElementNS(ns, 'rect');
+              clipRect.setAttribute('x', String(-big));
+              clipRect.setAttribute('y', String(side > 0 ? -big : 0));
+              clipRect.setAttribute('width', String(big * 2));
+              clipRect.setAttribute('height', String(big));
+              clipRect.setAttribute('transform', `translate(${cx},${cy}) rotate(${ang})`);
+              clipPath.appendChild(clipRect);
+
+              defsEl.appendChild(clipPath);
+              defsEl.appendChild(srcG);
+              svg.appendChild(defsEl);
+
+              const viewG = document.createElementNS(ns, 'g');
+              viewG.setAttribute('id', 'ov-mirror-view');
+              if (fitTransform) viewG.setAttribute('transform', fitTransform);
+
+              // Kept original half
+              const u1 = document.createElementNS(ns, 'use');
+              u1.setAttribute('href', '#ov-mirror-src');
+              u1.setAttribute('clip-path', 'url(#ov-mirror-clip)');
+              viewG.appendChild(u1);
+
+              // Reflected half across axis (cx, cy) @ ang
+              const refG = document.createElementNS(ns, 'g');
+              refG.setAttribute('transform', `translate(${cx},${cy}) rotate(${ang}) scale(1,-1) rotate(${-ang}) translate(${-cx},${-cy})`);
+              const u2 = document.createElementNS(ns, 'use');
+              u2.setAttribute('href', '#ov-mirror-src');
+              u2.setAttribute('clip-path', 'url(#ov-mirror-clip)');
+              refG.appendChild(u2);
+              viewG.appendChild(refG);
+
+              // On reveal, draw the dashed mirror axis line on top of the mirrored image
+              if (r.done) {
+                const axisLine = document.createElementNS(ns, 'line');
+                axisLine.setAttribute('x1', String(cx - cosA * big));
+                axisLine.setAttribute('y1', String(cy - sinA * big));
+                axisLine.setAttribute('x2', String(cx + cosA * big));
+                axisLine.setAttribute('y2', String(cy + sinA * big));
+                axisLine.setAttribute('stroke', '#818cf8');
+                axisLine.setAttribute('stroke-width', '1.8');
+                axisLine.setAttribute('stroke-dasharray', '7 5');
+                axisLine.setAttribute('opacity', '0.8');
+                viewG.appendChild(axisLine);
+              }
+
+              // Re-attach readable un-mirrored text labels anchored cleanly INSIDE each country's visible kept landmass (never on shared borders or overlapping!)
+              const placedLabels = [];
+              textNodes.forEach(tn => {
+                const tNorm = normalizeStr(tn.textContent || '');
+                const cMatch = perCountryPts.find(c => c.norm === tNorm);
+                let lxPos = parseFloat(tn.getAttribute('x'));
+                let lyPos = parseFloat(tn.getAttribute('y'));
+
+                if (cMatch) {
+                  const keptPts = cMatch.pts.filter(([x, y]) => {
+                    const ly = -(x - cx) * sinA + (y - cy) * cosA;
+                    return side > 0 ? (ly <= 0) : (ly >= 0);
+                  });
+                  // If the country's original true centroid is already on the kept side (with small margin from axis), keep it!
+                  const origLy = isFinite(lxPos) && isFinite(lyPos) ? (-(lxPos - cx) * sinA + (lyPos - cy) * cosA) : NaN;
+                  const origOnKept = isFinite(origLy) && (side > 0 ? (origLy <= -4) : (origLy >= 4));
+                  if (!origOnKept && keptPts.length) {
+                    // Use the interior average of kept vertices (not a shared border perimeter vertex!)
+                    const mx = keptPts.reduce((s, p) => s + p[0], 0) / keptPts.length;
+                    const my = keptPts.reduce((s, p) => s + p[1], 0) / keptPts.length;
+                    // Blend slightly toward closest kept vertex so concave countries stay on land without hugging the shared border
+                    let bestP = keptPts[0], bestD = Infinity;
+                    for (const p of keptPts) {
+                      const d = (p[0] - mx) ** 2 + (p[1] - my) ** 2;
+                      if (d < bestD) { bestD = d; bestP = p; }
+                    }
+                    lxPos = mx * 0.72 + bestP[0] * 0.28;
+                    lyPos = my * 0.72 + bestP[1] * 0.28;
+                  }
+                } else if (isFinite(lxPos) && isFinite(lyPos)) {
+                  const dx = lxPos - cx, dy = lyPos - cy;
+                  const lx = dx * cosA + dy * sinA;
+                  const ly = -dx * sinA + dy * cosA;
+                  const onKept = side > 0 ? (ly <= 0) : (ly >= 0);
+                  if (!onKept) {
+                    lxPos = cx + lx * cosA + ly * sinA;
+                    lyPos = cy + lx * sinA - ly * cosA;
+                  }
+                }
+
+                if (isFinite(lxPos) && isFinite(lyPos)) {
+                  // Collision de-overlap pass so no label can ever cover another country's label (e.g. Iran under Turkmenistan)
+                  for (let pass = 0; pass < 6; pass++) {
+                    let moved = false;
+                    for (const prev of placedLabels) {
+                      const ddx = Math.abs(lxPos - prev.x);
+                      const ddy = Math.abs(lyPos - prev.y);
+                      if (ddx < 56 && ddy < 15) {
+                        lyPos += (lyPos >= prev.y ? 14 : -14);
+                        moved = true;
+                      }
+                    }
+                    if (!moved) break;
+                  }
+                  placedLabels.push({ x: lxPos, y: lyPos });
+                  tn.setAttribute('x', String(lxPos));
+                  tn.setAttribute('y', String(lyPos));
+                }
+                viewG.appendChild(tn);
+              });
+              svg.appendChild(viewG);
+              svg.dataset.ovMirrored = '1';
+            }
+
+            if (r.done) {
+              svg.style.transform = '';
+            } else if (r.overlaySpin) {
+              svg.style.transform = `rotate(${r.overlaySpin}deg) scale(0.86)`;
+            } else {
+              svg.style.transform = '';
+            }
+          }
+        } else {
+          // Flag visual overlays (Photo Negative, Chroma Lens, Spin/Flip, Macro Zoom)
+          const targets = r.type === 'flag-color-pies'
+            ? stage.querySelectorAll('svg')
+            : stage.querySelectorAll('canvas, img');
+          targets.forEach(el => {
+            // Skip tiny reveal source flag thumbnails when r.done
+            if (r.done) {
+              el.style.filter = '';
+              el.style.transform = '';
+              el.style.transformOrigin = '50% 50%';
+              return;
+            }
+            const filters = [];
+            if (r.overlayNegative) filters.push('invert(1)');
+            if (r.overlayCvd) filters.push(`url(#ov-cvd-${r.overlayCvd})`);
+            el.style.filter = filters.join(' ');
+
+            const transforms = [];
+            if (r.overlayFlagSpin) transforms.push(r.overlayFlagSpin);
+            if (r.overlayMacro && r.type === 'historic-flags') {
+              const zoomScale = r.hintsUsed > 0 ? 1.55 : 2.75;
+              transforms.push(`scale(${zoomScale})`);
+              el.style.transformOrigin = r.overlayMacroPos || '50% 50%';
+              if (el.parentElement) {
+                el.parentElement.style.overflow = 'hidden';
+                el.parentElement.style.borderRadius = '0.75rem';
+              }
+            } else {
+              el.style.transformOrigin = '50% 50%';
+            }
+            el.style.transition = 'none';
+            el.style.transform = transforms.join(' ');
+          });
+        }
+      } finally {
+        _ovApplying = false;
+      }
+    }
+
+    function setupOverlayStageObserver() {
+      const stage = document.getElementById('stage-content');
+      if (!stage || stage._ovObserved) return;
+      stage._ovObserved = true;
+      const obs = new MutationObserver(() => {
+        if (!_ovApplying) applyActiveOverlaysToStage();
+      });
+      obs.observe(stage, { childList: true, subtree: true });
+    }
+
     function openSettingsModal(g, isMidGame = false) {
       pendingModalGame = g;
       modalOpenedMidGame = isMidGame;
@@ -1681,19 +2309,7 @@
           ['8', '8 Harmonics (Medium)'],
           ['12', '12 Harmonics (Detailed)']
         ], state.prefs.fourierHarmonics, v => { state.prefs.fourierHarmonics = Number(v); });
-        const wrapFSpin = document.createElement('label');
-        wrapFSpin.className = 'flex items-center justify-between p-3 rounded-xl bg-[#faf6ee] border-2 border-[#dcd2be] cursor-pointer';
-        wrapFSpin.innerHTML = `
-          <div>
-            <div class="text-sm font-bold text-[#1e2a36]">Random Spin (Rotate)</div>
-            <div class="text-[11px] text-[#5b6773]">Spin the Fourier silhouette to hide North</div>
-          </div>
-          <input id="opt-fourier-spin" type="checkbox" ${state.prefs.fourierSpin ? 'checked' : ''} class="w-4 h-4 accent-[#2b7a5b] shrink-0" />
-        `;
-        body.appendChild(wrapFSpin);
-        document.getElementById('opt-fourier-spin').addEventListener('change', (e) => {
-          state.prefs.fourierSpin = e.target.checked;
-        });
+
       } else if (g.id === 'circle-approx') {
         makeSelect('Starting Circles', 'opt-circle-n', [
           ['4', '4 Circles (Minimalist)'],
@@ -1701,19 +2317,7 @@
           ['8', '8 Circles (Clearer)'],
           ['12', '12 Circles (Detailed)']
         ], state.prefs.circleCount, v => { state.prefs.circleCount = Number(v); });
-        const wrapCSpin = document.createElement('label');
-        wrapCSpin.className = 'flex items-center justify-between p-3 rounded-xl bg-[#faf6ee] border-2 border-[#dcd2be] cursor-pointer';
-        wrapCSpin.innerHTML = `
-          <div>
-            <div class="text-sm font-bold text-[#1e2a36]">Random Spin (Rotate)</div>
-            <div class="text-[11px] text-[#5b6773]">Spin the bubble silhouette to hide North</div>
-          </div>
-          <input id="opt-circle-spin" type="checkbox" ${state.prefs.circleSpin ? 'checked' : ''} class="w-4 h-4 accent-[#2b7a5b] shrink-0" />
-        `;
-        body.appendChild(wrapCSpin);
-        document.getElementById('opt-circle-spin').addEventListener('change', (e) => {
-          state.prefs.circleSpin = e.target.checked;
-        });
+
       } else if (g.id === 'capital-triangulation') {
         const wrap = document.createElement('label');
         wrap.className = 'flex items-center justify-between p-3 rounded-xl bg-[#faf6ee] border-2 border-[#dcd2be] cursor-pointer';
@@ -1773,8 +2377,9 @@
           ['5', '5 Capitals (Target + 4 Neighbors)'],
           ['6', '6 Capitals (Target + 5 Neighbors)'],
           ['8', '8 Capitals (Target + 7 Neighbors)'],
-          ['10', '10 Capitals (Target + 9 Neighbors)']
-        ], state.prefs.constellationCount, v => { state.prefs.constellationCount = Number(v); });
+          ['10', '10 Capitals (Target + 9 Neighbors)'],
+          ['full', 'Full Constellation (All World Capitals)']
+        ], state.prefs.constellationCount, v => { state.prefs.constellationCount = (v === 'full' ? 'full' : Number(v)); });
       } else if (g.id === 'longest-shortest-border') {
         makeSelect('Question Mode', 'opt-border-mode', [
           ['random', 'Random (Longest or Shortest)'],
@@ -1819,6 +2424,107 @@
           ['historic', 'Historic Flags Only'],
           ['both', 'Historic + Current Flags Mixed']
         ], state.prefs.flagPool, v => { state.prefs.flagPool = v; });
+      }
+
+
+      // 4) Chaos Overlays (Stackable Modifiers + Sub-Options)
+      const allowedOverlays = GAME_OVERLAYS[g.id];
+      if (allowedOverlays && allowedOverlays.length) {
+        const ov = getGameOverlays(g.id);
+        const ovSec = document.createElement('div');
+        ovSec.className = 'p-3.5 rounded-xl bg-[#faf6ee] border-2 border-[#dcd2be] space-y-2.5';
+        ovSec.innerHTML = `
+          <div class="flex items-center justify-between">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#5b6773]">Chaos Overlays</div>
+            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#fcece7] text-[#b54526] border border-[#f2bfb0]">+200 pts each</span>
+          </div>
+          <div id="modal-ov-pills" class="flex flex-wrap gap-1.5"></div>
+          <div id="modal-ov-subopts" class="space-y-2 empty:hidden pt-1 border-t border-[#e7dfd0]"></div>
+        `;
+        body.appendChild(ovSec);
+
+        const pillsEl = ovSec.querySelector('#modal-ov-pills');
+        const subEl = ovSec.querySelector('#modal-ov-subopts');
+
+        const renderOvControls = () => {
+          pillsEl.innerHTML = '';
+          subEl.innerHTML = '';
+
+          allowedOverlays.forEach(key => {
+            const meta = OVERLAY_META[key];
+            const isOn = key === 'strip' ? (ov.strip && ov.strip !== 'none') : !!ov[key];
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `px-3 py-1.5 rounded-xl border-2 text-xs font-bold transition ${
+              isOn
+                ? 'bg-[#d95b38] border-[#bc4929] text-white shadow-sm'
+                : 'bg-[#fffdf8] border-[#dcd2be] text-[#3a4856] hover:border-[#b8ac95]'
+            }`;
+            btn.textContent = isOn ? `✓ ${meta.label}` : `+ ${meta.label}`;
+            btn.title = meta.desc;
+            btn.addEventListener('click', () => {
+              SFX.click();
+              if (key === 'strip') {
+                ov.strip = isOn ? 'none' : 'border-only';
+              } else {
+                ov[key] = !ov[key];
+              }
+              renderOvControls();
+            });
+            pillsEl.appendChild(btn);
+          });
+
+          const addSubSelect = (label, options, val, onChg) => {
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between gap-2';
+            row.innerHTML = `
+              <span class="text-xs font-bold text-[#3a4856]">${label}</span>
+              <select class="bg-[#fffdf8] border border-[#cfc4ae] rounded-lg px-2.5 py-1 text-xs font-bold text-[#1e2a36] focus:outline-none focus:border-[#2b7a5b]">
+                ${options.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}
+              </select>
+            `;
+            const sel = row.querySelector('select');
+            sel.value = String(val);
+            sel.addEventListener('change', () => onChg(sel.value));
+            subEl.appendChild(row);
+          };
+
+          if (allowedOverlays.includes('mashup') && ov.mashup) {
+            if (ov.mashupN > 5) ov.mashupN = 0;
+            addSubSelect('Number of Countries', [
+              ['0', 'Random (2–4 Countries)'],
+              ['2', '2 Countries'],
+              ['3', '3 Countries'],
+              ['4', '4 Countries'],
+              ['5', '5 Countries']
+            ], ov.mashupN, v => { ov.mashupN = Number(v); });
+          }
+          if (allowedOverlays.includes('strip') && ov.strip && ov.strip !== 'none') {
+            addSubSelect('Outline Strip Mode', [
+              ['border-only', 'Land Borders Only'],
+              ['coastline-only', 'Coastlines Only']
+            ], ov.strip, v => { ov.strip = v; });
+          }
+          if (allowedOverlays.includes('cvd') && ov.cvd) {
+            addSubSelect('Chroma Lens Filter', [
+              ['random', 'Random Vision Mode'],
+              ['protanopia', 'Protanopia (Red-Blind)'],
+              ['deuteranopia', 'Deuteranopia (Green-Blind)'],
+              ['tritanopia', 'Tritanopia (Blue-Yellow)'],
+              ['achromatopsia', 'Achromatopsia (Monochrome)']
+            ], ov.cvdMode, v => { ov.cvdMode = v; });
+          }
+          if (allowedOverlays.includes('flagSpin') && ov.flagSpin) {
+            addSubSelect('Flag Spin / Flip', [
+              ['random', 'Random Spin or Flip'],
+              ['90', 'Rotate 90°'],
+              ['180', 'Upside Down (180°)'],
+              ['flipH', 'Mirror Horizontal'],
+              ['flipV', 'Mirror Vertical']
+            ], ov.flagSpinMode, v => { ov.flagSpinMode = v; });
+          }
+        };
+        renderOvControls();
       }
 
       modal.classList.remove('hidden');
@@ -1963,6 +2669,7 @@
         case 'frankenstein-neighbor': renderFrankensteinStage(); break;
         case 'longest-shortest-border': renderLongestShortestStage(); break;
         case 'shrink-wrapped': renderShrinkWrappedStage(); break;
+        case 'capital-voronoi': renderCapitalVoronoiStage(); break;
         case 'fourier-morph': renderFourierMorphStage(); break;
         case 'circle-approx': renderCircleApproxStage(); break;
         case 'capital-constellation': renderCapitalConstellationStage(); break;
@@ -2017,7 +2724,8 @@
     function computeRoundPts(r, base = 1000) {
       const misses = r?.wrongGuesses || 0;
       const hints = r?.hintsUsed || 0;
-      return Math.max(100, base - misses * 250 - hints * 150);
+      const bonus = (r?.activeOverlayCount || 0) * 200;
+      return Math.max(100, (base + bonus) - misses * 250 - hints * 150);
     }
 
     function updateRoundMetaBar() {
@@ -2042,6 +2750,7 @@
           Tries <span class="inline-flex items-center gap-1">${pips}</span>
         </span>
         <span class="px-2.5 py-0.5 rounded-lg bg-[#e6f4ee] border border-[#b7dccb] font-bold text-[#216147]">${pot} pts</span>
+        ${(r.overlayBadges || []).map(b => `<span class="px-2 py-0.5 rounded-lg bg-[#fcece7] border border-[#f2bfb0] font-bold text-[#b54526]">${b}</span>`).join('')}
       `;
     }
 
@@ -2052,7 +2761,62 @@
       r.wrongGuesses = 0;
       r.guessedNorms = new Set();
       r.guessedIds = new Set();
+
+      setupOverlayStageObserver();
+      const activeKeys = getActiveOverlayList(r.type);
+      const ov = getGameOverlays(r.type);
+      r.activeOverlayCount = activeKeys.length;
+      r.overlayBadges = [];
+      r.overlaySpin = 0;
+      r.overlayMirror = '';
+      r.overlayNegative = false;
+      r.overlayCvd = '';
+      r.overlayFlagSpin = '';
+      r.overlayMacro = false;
+
+      if (activeKeys.includes('spin')) {
+        r.overlaySpin = 25 + Math.floor(Math.random() * 310);
+        r.overlayBadges.push('Spin');
+      }
+      if (activeKeys.includes('mirror')) {
+        r.overlayMirror = true;
+        r.overlayMirrorAngle = Math.floor(Math.random() * 180);
+        r.overlayMirrorSide = Math.random() < 0.5 ? 1 : -1;
+        r.overlayBadges.push('Mirror');
+      }
+      if (activeKeys.includes('mashup')) {
+        const cnt = Array.isArray(r.targets) ? r.targets.length : (ov.mashupN || 2);
+        r.overlayBadges.push(`Mashup ×${cnt}`);
+      }
+      if (activeKeys.includes('strip')) {
+        r.overlayBadges.push(ov.strip === 'coastline-only' ? 'Coastlines Only' : 'Borders Only');
+      }
+      if (activeKeys.includes('negative')) {
+        r.overlayNegative = true;
+        r.overlayBadges.push('Negative');
+      }
+      if (activeKeys.includes('cvd')) {
+        const modes = ['protanopia', 'deuteranopia', 'tritanopia', 'achromatopsia'];
+        r.overlayCvd = (ov.cvdMode && ov.cvdMode !== 'random') ? ov.cvdMode : modes[Math.floor(Math.random() * modes.length)];
+        const lbl = r.overlayCvd === 'achromatopsia' ? 'Mono' : (r.overlayCvd[0].toUpperCase() + r.overlayCvd.slice(1, 6));
+        r.overlayBadges.push(lbl);
+      }
+      if (activeKeys.includes('flagSpin')) {
+        const m = ov.flagSpinMode || 'random';
+        const pick = m === 'random' ? ['90', '180', 'flipH', 'flipV'][Math.floor(Math.random() * 4)] : m;
+        r.overlayFlagSpin = pick === '90' ? 'rotate(90deg)' : pick === '180' ? 'rotate(180deg)' : pick === 'flipH' ? 'scaleX(-1)' : 'scaleY(-1)';
+        r.overlayBadges.push(pick.startsWith('flip') ? 'Flipped' : `Rot ${pick}°`);
+      }
+      if (activeKeys.includes('macro')) {
+        r.overlayMacro = true;
+        const px = 22 + Math.floor(Math.random() * 56);
+        const py = 22 + Math.floor(Math.random() * 56);
+        r.overlayMacroPos = `${px}% ${py}%`;
+        r.overlayBadges.push('Macro Zoom');
+      }
+
       updateRoundMetaBar();
+      applyActiveOverlaysToStage();
     }
 
     function awardWin(pts, msgHtml) {
@@ -2200,6 +2964,7 @@
         case 'frankenstein-neighbor': await initFrankensteinNeighbor(); break;
         case 'longest-shortest-border': initLongestShortestBorder(); break;
         case 'shrink-wrapped': initShrinkWrapped(); break;
+        case 'capital-voronoi': initCapitalVoronoi(); break;
         case 'fourier-morph': initFourierMorph(); break;
         case 'circle-approx': initCircleApprox(); break;
         case 'capital-constellation': initCapitalConstellation(); break;
@@ -2231,8 +2996,9 @@
       const landed = state.countries.filter(c => c.topoNeighborIndices.length >= 1);
       const idxToCountry = new Map(state.countries.map(c => [c.topoIndex, c]));
 
+      const needMirrorValid = !!getGameOverlays('combine-adjacent')?.mirror;
       let cluster = [];
-      for (let attempt = 0; attempt < 40; attempt++) {
+      for (let attempt = 0; attempt < (needMirrorValid ? 140 : 40); attempt++) {
         const start = pickWeighted(landed);
         const picked = [start];
         const pickedSet = new Set([start.ccn3]);
@@ -2249,7 +3015,7 @@
           picked.push(next);
           pickedSet.add(next.ccn3);
         }
-        if (picked.length === targetN) { cluster = picked; break; }
+        if (picked.length === targetN && (!needMirrorValid || clusterHasValidCenterMirrorCut(picked, targetN >= 4 ? 0.24 : 0.30))) { cluster = picked; break; }
       }
       if (cluster.length < 2) cluster = landed.slice(0, 2);
 
@@ -2281,17 +3047,49 @@
       drawGlobeBackdrop(svg, path);
 
       if (!r.done) {
-        // True topological union via topojson.merge — completely dissolves all shared internal borders
-        const selectedGeoms = r.targets.map(c => state.worldTopo.objects.countries.geometries[c.topoIndex]).filter(Boolean);
-        const mergedGeo = topojson.merge(state.worldTopo, selectedGeoms);
-        svg.append('path')
-          .datum(mergedGeo)
-          .attr('d', path)
-          .attr('fill', '#6366f1')
-          .attr('fill-opacity', 1)
-          .attr('stroke', '#818cf8')
-          .attr('stroke-width', 1.3)
-          .attr('stroke-linejoin', 'round');
+        const ov = getGameOverlays('combine-adjacent');
+        const idSet = new Set(r.targets.map(c => c.feature.id));
+        if (ov.strip === 'border-only') {
+          const extBorders = topojson.mesh(
+            state.worldTopo,
+            state.worldTopo.objects.countries,
+            (a, b) => a !== b && (idSet.has(a.id) !== idSet.has(b.id))
+          );
+          svg.append('path')
+            .datum(extBorders)
+            .attr('d', path)
+            .attr('fill', 'none')
+            .attr('stroke', '#f59e0b')
+            .attr('stroke-width', 2.4)
+            .attr('stroke-linecap', 'round')
+            .attr('stroke-linejoin', 'round');
+        } else if (ov.strip === 'coastline-only') {
+          const extCoast = topojson.mesh(
+            state.worldTopo,
+            state.worldTopo.objects.countries,
+            (a, b) => a === b && idSet.has(a.id)
+          );
+          svg.append('path')
+            .datum(extCoast)
+            .attr('d', path)
+            .attr('fill', 'none')
+            .attr('stroke', '#22d3ee')
+            .attr('stroke-width', 2.4)
+            .attr('stroke-linecap', 'round')
+            .attr('stroke-linejoin', 'round');
+        } else {
+          // True topological union via topojson.merge — completely dissolves all shared internal borders
+          const selectedGeoms = r.targets.map(c => state.worldTopo.objects.countries.geometries[c.topoIndex]).filter(Boolean);
+          const mergedGeo = topojson.merge(state.worldTopo, selectedGeoms);
+          svg.append('path')
+            .datum(mergedGeo)
+            .attr('d', path)
+            .attr('fill', '#6366f1')
+            .attr('fill-opacity', 1)
+            .attr('stroke', '#818cf8')
+            .attr('stroke-width', 1.3)
+            .attr('stroke-linejoin', 'round');
+        }
       } else {
         svg.selectAll('path.combine-country')
           .data(r.targets)
@@ -2492,7 +3290,7 @@
       const proj = makeFittedProjection(primaryFeat, w, h, 56);
       const path = d3.geoPath(proj);
       const dStr = path(primaryFeat);
-      const mainC = path.centroid(mainPolyFeat);
+      const mainC = path.centroid(primaryFeat);
       const bounds = path.bounds(primaryFeat);
       const cx = isFinite(mainC[0]) ? mainC[0] : ((isFinite(bounds[0][0]) && isFinite(bounds[1][0])) ? (bounds[0][0] + bounds[1][0]) / 2 : w / 2);
       const cy = isFinite(mainC[1]) ? mainC[1] : ((isFinite(bounds[0][1]) && isFinite(bounds[1][1])) ? (bounds[0][1] + bounds[1][1]) / 2 : h / 2);
@@ -2511,7 +3309,7 @@
 
       // Compute exact post-mirror & post-spin bounding box so silhouette is ALWAYS dead-center!
       let fitTransform = '';
-      if (!r.done) {
+      if (true) {
         const rings = extractProjectedRings(primaryFeat, proj);
         const radA = r.angle * Math.PI / 180;
         const cosA = Math.cos(radA), sinA = Math.sin(radA);
@@ -2598,32 +3396,56 @@
           stage.appendChild(badge);
         }
       } else {
-        // Reveal true full country dead-center
-        rootG.append('path')
+        // Stick to the centered mirrored image on reveal (with dashed axis & subtle true-shape ghost outline)
+        const spinG = rootG.append('g')
+          .attr('transform', r.spinAngle ? `translate(${cx},${cy}) rotate(${r.spinAngle}) translate(${-cx},${-cy})` : '');
+
+        const revealFill = r.won ? '#10b981' : '#f43f5e';
+        // Subtle ghost outline of true un-mirrored country so player can compare without losing the mirrored view
+        spinG.append('path')
           .attr('d', dStr)
-          .attr('fill', r.won ? '#10b981' : '#f43f5e')
-          .attr('fill-opacity', 0.85)
+          .attr('fill', 'none')
+          .attr('stroke', '#cbd5e1')
+          .attr('stroke-width', 1.4)
+          .attr('stroke-dasharray', '4 3')
+          .attr('opacity', 0.55);
+
+        // Kept original half
+        spinG.append('path')
+          .attr('d', dStr)
+          .attr('clip-path', `url(#${clipId})`)
+          .attr('fill', revealFill)
+          .attr('fill-opacity', 0.88)
           .attr('stroke', '#0b1120')
-          .attr('stroke-width', 1.4);
+          .attr('stroke-width', 1.2);
+
+        // Mirrored half
+        spinG.append('g')
+          .attr('transform', `translate(${cx},${cy}) rotate(${r.angle}) scale(1,-1) rotate(${-r.angle}) translate(${-cx},${-cy})`)
+          .append('path')
+          .attr('d', dStr)
+          .attr('clip-path', `url(#${clipId})`)
+          .attr('fill', revealFill)
+          .attr('fill-opacity', 0.88)
+          .attr('stroke', '#0b1120')
+          .attr('stroke-width', 1.2);
 
         const rad = r.angle * Math.PI / 180;
-        const len = Math.max(w, h);
-        r.mirrorAxisEl = rootG.append('line')
+        const len = Math.max(w, h) * 1.5;
+        r.mirrorAxisEl = spinG.append('line')
           .attr('x1', cx - Math.cos(rad) * len)
           .attr('y1', cy - Math.sin(rad) * len)
           .attr('x2', cx + Math.cos(rad) * len)
           .attr('y2', cy + Math.sin(rad) * len)
           .attr('stroke', '#818cf8')
-          .attr('stroke-width', 1.8)
+          .attr('stroke-width', 2)
           .attr('stroke-dasharray', '7 5')
-          .attr('opacity', 0.7);
+          .attr('opacity', 0.85);
 
-        if (r.spinAngle) {
-          const badge = document.createElement('div');
-          badge.className = 'absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-[#153147]/85 border border-white/15 text-[11px] font-bold text-emerald-200 pointer-events-none';
-          badge.textContent = `True North · Was spun ${r.spinAngle}°`;
-          stage.appendChild(badge);
-        }
+        const badge = document.createElement('div');
+        badge.className = 'absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-[#153147]/85 border border-white/15 text-[11px] font-bold text-emerald-200 pointer-events-none';
+        badge.textContent = r.spinAngle ? `Mirrored · Spun ${r.spinAngle}°` : 'Mirrored · Dashed = true outline';
+        stage.appendChild(badge);
       }
     }
 
@@ -2894,26 +3716,45 @@
     }
 
     function initCircleApprox() {
-      const target = pickWeighted(state.countries);
+      const ov = getGameOverlays('circle-approx');
       const startN = Number(state.prefs.circleCount) || 6;
-      const spinAngle = state.prefs.circleSpin ? (30 + Math.floor(Math.random() * 300)) : 0;
-
+      if (ov.mashup) {
+        const { cluster, mergedFeat } = pickAdjacentCluster(ov.mashupN);
+        state.round = {
+          type: 'circle-approx',
+          target: cluster[0],
+          targets: cluster,
+          mashupFeat: mergedFeat,
+          found: new Set(),
+          circleCount: startN,
+          startCircles: startN,
+          spinAngle: 0,
+          cachedProjKey: null,
+          cachedCircles: null,
+          won: false,
+          hintsUsed: 0,
+          done: false
+        };
+        document.getElementById('game-prompt-text').textContent = `These ${cluster.length} fused neighbors are approximated by ${startN} overlapping circles. Name all ${cluster.length}!`;
+        document.getElementById('btn-hint-label').textContent = 'Add Circles';
+        renderCircleApproxStage();
+        renderFoundChips();
+        return;
+      }
+      const target = pickWeighted(state.countries);
       state.round = {
         type: 'circle-approx',
         target,
         circleCount: startN,
         startCircles: startN,
-        spinAngle,
+        spinAngle: 0,
         cachedProjKey: null,
         cachedCircles: null,
         won: false,
         hintsUsed: 0,
         done: false
       };
-
-      document.getElementById('game-prompt-text').textContent = spinAngle
-        ? `This spun country is approximated by ${startN} overlapping circles. Identify it!`
-        : `This country is approximated by ${startN} overlapping circles. Identify the country!`;
+      document.getElementById('game-prompt-text').textContent = `This country is approximated by ${startN} overlapping circles. Identify the country!`;
       document.getElementById('btn-hint-label').textContent = 'Add Circles';
       renderCircleApproxStage();
     }
@@ -2923,7 +3764,7 @@
       const stage = document.getElementById('stage-content');
       stage.innerHTML = '';
       const { w, h } = getStageSize();
-      const { primaryFeat } = getPrimaryLandmassForMirror(r.target.feature);
+      const { primaryFeat } = getPrimaryLandmassForMirror(r.mashupFeat || r.target.feature);
       const proj = makeFittedProjection(primaryFeat, w, h, 56);
       const path = d3.geoPath(proj);
       const trueDStr = path(primaryFeat);
@@ -2976,12 +3817,16 @@
         .attr('transform', activeSpin ? `translate(${cx},${cy}) rotate(${activeSpin}) translate(${-cx},${-cy})` : '');
 
       if (r.done) {
-        spinG.append('path')
-          .attr('d', trueDStr)
-          .attr('fill', r.won ? '#10b981' : '#f43f5e')
-          .attr('fill-opacity', 0.80)
-          .attr('stroke', '#0b1120')
-          .attr('stroke-width', 1.4);
+        if (r.targets && r.targets.length > 1) {
+          drawClusterRevealOverlay(spinG, path, r);
+        } else {
+          spinG.append('path')
+            .attr('d', trueDStr)
+            .attr('fill', r.won ? '#10b981' : '#f43f5e')
+            .attr('fill-opacity', 0.80)
+            .attr('stroke', '#0b1120')
+            .attr('stroke-width', 1.4);
+        }
 
         spinG.selectAll('circle.approx-c')
           .data(shownCircles)
@@ -3015,24 +3860,41 @@
     }
 
     function initFourierMorph() {
-      const target = pickWeighted(state.countries);
+      const ov = getGameOverlays('fourier-morph');
       const startN = Number(state.prefs.fourierHarmonics) || 5;
-      const spinAngle = state.prefs.fourierSpin ? (30 + Math.floor(Math.random() * 300)) : 0;
-
+      if (ov.mashup) {
+        const { cluster, mergedFeat } = pickAdjacentCluster(ov.mashupN);
+        state.round = {
+          type: 'fourier-morph',
+          target: cluster[0],
+          targets: cluster,
+          mashupFeat: mergedFeat,
+          found: new Set(),
+          harmonics: startN,
+          startHarmonics: startN,
+          spinAngle: 0,
+          won: false,
+          hintsUsed: 0,
+          done: false
+        };
+        document.getElementById('game-prompt-text').textContent = `These ${cluster.length} fused neighbors are compressed to ${startN} Elliptic Fourier harmonics. Name all ${cluster.length}!`;
+        document.getElementById('btn-hint-label').textContent = 'Add Harmonics';
+        renderFourierMorphStage();
+        renderFoundChips();
+        return;
+      }
+      const target = pickWeighted(state.countries);
       state.round = {
         type: 'fourier-morph',
         target,
         harmonics: startN,
         startHarmonics: startN,
-        spinAngle,
+        spinAngle: 0,
         won: false,
         hintsUsed: 0,
         done: false
       };
-
-      document.getElementById('game-prompt-text').textContent = spinAngle
-        ? `This spun country silhouette is compressed to ${startN} Elliptic Fourier harmonics. Identify it!`
-        : `This country outline is compressed to ${startN} Elliptic Fourier harmonics. Identify the country!`;
+      document.getElementById('game-prompt-text').textContent = `This country outline is compressed to ${startN} Elliptic Fourier harmonics. Identify the country!`;
       document.getElementById('btn-hint-label').textContent = 'Add Harmonics';
       renderFourierMorphStage();
     }
@@ -3042,7 +3904,7 @@
       const stage = document.getElementById('stage-content');
       stage.innerHTML = '';
       const { w, h } = getStageSize();
-      const { primaryFeat } = getPrimaryLandmassForMirror(r.target.feature);
+      const { primaryFeat } = getPrimaryLandmassForMirror(r.mashupFeat || r.target.feature);
       const proj = makeFittedProjection(primaryFeat, w, h, 56);
       const path = d3.geoPath(proj);
       const trueDStr = path(primaryFeat);
@@ -3095,13 +3957,17 @@
           .attr('stroke-width', 2)
           .attr('stroke-linejoin', 'round');
       } else {
-        // Show true crisp country overlaid with dashed Fourier approximation!
-        spinG.append('path')
-          .attr('d', trueDStr)
-          .attr('fill', r.won ? '#10b981' : '#f43f5e')
-          .attr('fill-opacity', 0.82)
-          .attr('stroke', '#0b1120')
-          .attr('stroke-width', 1.4);
+        // Show true crisp country (or individual cluster countries) overlaid with dashed Fourier approximation!
+        if (r.targets && r.targets.length > 1) {
+          drawClusterRevealOverlay(spinG, path, r);
+        } else {
+          spinG.append('path')
+            .attr('d', trueDStr)
+            .attr('fill', r.won ? '#10b981' : '#f43f5e')
+            .attr('fill-opacity', 0.82)
+            .attr('stroke', '#0b1120')
+            .attr('stroke-width', 1.4);
+        }
 
         spinG.append('path')
           .attr('d', fourierD)
@@ -4212,6 +5078,30 @@
 
     // --- GAME 8: BORDER-ONLY MAP ---
     function initBorderOnly() {
+      const ov = getGameOverlays('border-only');
+      if (ov.mashup) {
+        const { cluster } = pickAdjacentCluster(ov.mashupN);
+        const idSet = new Set(cluster.map(c => c.feature.id));
+        const borderMesh = topojson.mesh(
+          state.worldTopo,
+          state.worldTopo.objects.countries,
+          (a, b) => a !== b && (idSet.has(a.id) !== idSet.has(b.id))
+        );
+        state.round = {
+          type: 'border-only',
+          target: cluster[0],
+          targets: cluster,
+          found: new Set(),
+          borderMesh,
+          hintsUsed: 0,
+          done: false
+        };
+        document.getElementById('game-prompt-text').textContent = `Identify all ${cluster.length} fused neighbors from their outer land borders alone.`;
+        document.getElementById('btn-hint-label').textContent = 'Region & First Letter';
+        renderBorderOnlyStage();
+        renderFoundChips();
+        return;
+      }
       const store = window.EMBEDDED_BORDERS_10M;
       const border10mVerts = new Map();
       if (store) {
@@ -4257,7 +5147,7 @@
       const stage = document.getElementById('stage-content');
       stage.innerHTML = '';
       const { w, h } = getStageSize();
-      const fitTarget = r.done ? r.target.feature : r.borderMesh;
+      const fitTarget = r.done ? (r.targets ? { type: 'FeatureCollection', features: r.targets.map(c => c.feature) } : r.target.feature) : r.borderMesh;
       const proj = makeFittedProjection(fitTarget, w, h, 44);
       const path = d3.geoPath(proj);
 
@@ -4265,13 +5155,17 @@
       drawGlobeBackdrop(svg, path);
 
       if (r.done) {
-        svg.append('path')
-          .datum(r.target.feature)
-          .attr('d', path)
-          .attr('fill', '#10b981')
-          .attr('fill-opacity', 0.35)
-          .attr('stroke', '#94a3b8')
-          .attr('stroke-width', 1.4);
+        if (r.targets && r.targets.length > 1) {
+          drawClusterRevealOverlay(svg, path, r);
+        } else {
+          svg.append('path')
+            .datum(r.target.feature)
+            .attr('d', path)
+            .attr('fill', '#10b981')
+            .attr('fill-opacity', 0.35)
+            .attr('stroke', '#94a3b8')
+            .attr('stroke-width', 1.4);
+        }
       }
 
       svg.append('path')
@@ -6449,6 +7343,37 @@
 
     // --- GAME 14: COASTLINE-ONLY MAP ---
     function initCoastlineOnly() {
+      const ov = getGameOverlays('coastline-only');
+      if (ov.mashup) {
+        let pickedCluster = null, pickedMesh = null;
+        for (let attempt = 0; attempt < 25; attempt++) {
+          const { cluster } = pickAdjacentCluster(ov.mashupN);
+          const idSet = new Set(cluster.map(c => c.feature.id));
+          const mesh = topojson.mesh(
+            state.worldTopo,
+            state.worldTopo.objects.countries,
+            (a, b) => a === b && idSet.has(a.id)
+          );
+          const pts = (mesh.coordinates || []).reduce((s, line) => s + line.length, 0);
+          if (pts >= 18) { pickedCluster = cluster; pickedMesh = mesh; break; }
+        }
+        if (pickedCluster) {
+          state.round = {
+            type: 'coastline-only',
+            target: pickedCluster[0],
+            targets: pickedCluster,
+            found: new Set(),
+            coastMesh: pickedMesh,
+            hintsUsed: 0,
+            done: false
+          };
+          document.getElementById('game-prompt-text').textContent = `Identify all ${pickedCluster.length} fused neighbors from their ocean coastlines alone.`;
+          document.getElementById('btn-hint-label').textContent = 'Region & First Letter';
+          renderCoastlineOnlyStage();
+          renderFoundChips();
+          return;
+        }
+      }
       const candidates = [];
       for (const c of state.countries) {
         const mesh = topojson.mesh(
@@ -6478,20 +7403,24 @@
       const stage = document.getElementById('stage-content');
       stage.innerHTML = '';
       const { w, h } = getStageSize();
-      const fitTarget = r.done ? r.target.feature : r.coastMesh;
+      const fitTarget = r.done ? (r.targets ? { type: 'FeatureCollection', features: r.targets.map(c => c.feature) } : r.target.feature) : r.coastMesh;
       const proj = makeFittedProjection(fitTarget, w, h, 44);
       const path = d3.geoPath(proj);
       const svg = d3.select(stage).append('svg').attr('class', 'map-svg').attr('viewBox', `0 0 ${w} ${h}`);
       drawGlobeBackdrop(svg, path);
 
       if (r.done) {
-        svg.append('path')
-          .datum(r.target.feature)
-          .attr('d', path)
-          .attr('fill', '#10b981')
-          .attr('fill-opacity', 0.30)
-          .attr('stroke', '#94a3b8')
-          .attr('stroke-width', 1.3);
+        if (r.targets && r.targets.length > 1) {
+          drawClusterRevealOverlay(svg, path, r);
+        } else {
+          svg.append('path')
+            .datum(r.target.feature)
+            .attr('d', path)
+            .attr('fill', '#10b981')
+            .attr('fill-opacity', 0.30)
+            .attr('stroke', '#94a3b8')
+            .attr('stroke-width', 1.3);
+        }
       }
 
       svg.append('path')
@@ -6927,6 +7856,25 @@
     }
 
     function initShrinkWrapped() {
+      const ov = getGameOverlays('shrink-wrapped');
+      if (ov.mashup) {
+        const { cluster, mergedFeat } = pickAdjacentCluster(ov.mashupN);
+        const { primaryFeat } = getPrimaryLandmassForMirror(mergedFeat);
+        state.round = {
+          type: 'shrink-wrapped',
+          target: cluster[0],
+          targets: cluster,
+          found: new Set(),
+          mainFeat: primaryFeat,
+          hintsUsed: 0,
+          done: false
+        };
+        document.getElementById('game-prompt-text').textContent = `Identify all ${cluster.length} fused neighbors from their shrink-wrapped convex hull.`;
+        document.getElementById('btn-hint-label').textContent = 'Region & First Letter';
+        renderShrinkWrappedStage();
+        renderFoundChips();
+        return;
+      }
       const eligible = state.countries.filter(c => {
         const main = getPrimaryPolygonFeature(c);
         const ring = main.geometry?.coordinates?.[0] || [];
@@ -6942,7 +7890,6 @@
         done: false
       };
       document.getElementById('game-prompt-text').textContent = 'Identify this country from its shrink-wrapped convex hull outline alone.';
-      document.getElementById('game-round-meta').innerHTML = `<span class="px-2 py-0.5 rounded bg-[#f3ece0]">Convex Hull </span>`;
       document.getElementById('btn-hint-label').textContent = 'Region & First Letter';
       renderShrinkWrappedStage();
     }
@@ -6982,13 +7929,566 @@
       }
 
       if (r.done) {
+        if (r.targets && r.targets.length > 1) {
+          drawClusterRevealOverlay(svg, path, r);
+        } else {
+          svg.append('path')
+            .datum(r.mainFeat)
+            .attr('d', path)
+            .attr('fill', '#10b981')
+            .attr('fill-opacity', 0.65)
+            .attr('stroke', '#d1fae5')
+            .attr('stroke-width', 1.3);
+        }
+      }
+    }
+
+
+    // --- GAME: CAPITAL TURF (SPHERICAL VORONOI BY CLOSEST CAPITAL PER LANDMASS) ---
+    function llToVec3(lng, lat) {
+      const phi = lat * Math.PI / 180;
+      const lam = lng * Math.PI / 180;
+      const cp = Math.cos(phi);
+      return [cp * Math.cos(lam), cp * Math.sin(lam), Math.sin(phi)];
+    }
+
+    function vec3ToLL(v) {
+      const len = Math.hypot(v[0], v[1], v[2]) || 1;
+      const x = v[0] / len, y = v[1] / len, z = Math.max(-1, Math.min(1, v[2] / len));
+      return [Math.atan2(y, x) * 180 / Math.PI, Math.asin(z) * 180 / Math.PI];
+    }
+
+    function normVec3(v) {
+      const len = Math.hypot(v[0], v[1], v[2]) || 1;
+      return [v[0] / len, v[1] / len, v[2] / len];
+    }
+
+    function buildVoronoiLandmasses() {
+      if (state.voronoiLandmasses) return state.voronoiLandmasses;
+      const topo = state.worldTopo;
+      let landGeo = null;
+      if (topo && topo.objects && topo.objects.land) {
+        landGeo = topojson.feature(topo, topo.objects.land);
+      } else if (topo && topo.objects && topo.objects.countries) {
+        landGeo = { type: 'Feature', properties: {}, geometry: topojson.merge(topo, topo.objects.countries.geometries) };
+      }
+      const rawPolys = [];
+      const addGeom = (g) => {
+        if (!g) return;
+        if (g.type === 'Polygon') rawPolys.push(g.coordinates);
+        else if (g.type === 'MultiPolygon') g.coordinates.forEach(c => rawPolys.push(c));
+        else if (g.type === 'Feature') addGeom(g.geometry);
+        else if (g.type === 'FeatureCollection') g.features.forEach(addGeom);
+      };
+      addGeom(landGeo);
+
+      const landmasses = [];
+      rawPolys.forEach((coords, idx) => {
+        const feat = { type: 'Feature', properties: { landIdx: idx }, geometry: { type: 'Polygon', coordinates: coords } };
+        const cent = d3.geoCentroid(feat);
+        if (!cent || !isFinite(cent[1]) || cent[1] < -60) return; // skip Antarctica
+        const area = d3.geoArea(feat);
+        if (area < 1e-7) return;
+        const outer = coords[0] || [];
+        const step = Math.max(1, Math.floor(outer.length / 240));
+        const samplePts = [];
+        for (let i = 0; i < outer.length; i += step) samplePts.push(outer[i]);
+        landmasses.push({ id: idx, feat, area, outer, samplePts, capitals: [] });
+      });
+
+      const countryToLand = new Map();
+      state.countries.forEach(c => {
+        if (!c.capitalLatLng || c.capitalLatLng.length !== 2) return;
+        const pt = [c.capitalLatLng[1], c.capitalLatLng[0]];
+        if (!isFinite(pt[0]) || !isFinite(pt[1])) return;
+        let hit = null;
+        for (const lm of landmasses) {
+          if (d3.geoContains(lm.feat, pt)) { hit = lm; break; }
+        }
+        if (!hit) {
+          // Tight coastal fallback (~25 km / 0.004 rad) so shoreline capitals snap without pulling offshore island capitals onto mainlands
+          let bestLm = null, bestD = 0.004;
+          for (const lm of landmasses) {
+            for (let i = 0; i < lm.samplePts.length; i++) {
+              const d = d3.geoDistance(pt, lm.samplePts[i]);
+              if (d < bestD) { bestD = d; bestLm = lm; }
+            }
+          }
+          hit = bestLm;
+        }
+        if (hit) {
+          hit.capitals.push(c);
+          countryToLand.set(c.ccn3, hit);
+        }
+      });
+
+      state.voronoiLandmasses = { landmasses, countryToLand, landGeo };
+      return state.voronoiLandmasses;
+    }
+
+    function computeOverlandVoronoiCell(targetCountry, landmass) {
+      const pool = (landmass && Array.isArray(landmass.capitals)) ? landmass.capitals : [];
+      const peers = pool.filter(c =>
+        c.ccn3 !== targetCountry.ccn3 &&
+        Array.isArray(c.capitalLatLng) && c.capitalLatLng.length === 2 &&
+        isFinite(c.capitalLatLng[0]) && isFinite(c.capitalLatLng[1])
+      );
+      if (!peers.length || !landmass || !landmass.outer || landmass.outer.length < 4) return null;
+
+      const tLng = targetCountry.capitalLatLng[1];
+      const tLat = targetCountry.capitalLatLng[0];
+      const tPt = [tLng, tLat];
+      const tVec = llToVec3(tLng, tLat);
+
+      const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      const cross3 = (a, b) => [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0]
+      ];
+
+      // Local Gnomonic tangent-plane basis centered at target capital (great circles = exact straight lines!)
+      const up = Math.abs(tVec[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+      const ex = normVec3(cross3(up, tVec));
+      const ey = normVec3(cross3(tVec, ex));
+
+      const unprojectGnomonicLL = (x, y) => vec3ToLL(normVec3([
+        tVec[0] + x * ex[0] + y * ey[0],
+        tVec[1] + x * ex[1] + y * ey[1],
+        tVec[2] + x * ex[2] + y * ey[2]
+      ]));
+
+      // 1) Pre-clip the 3D landmass outer ring to the forward spherical cap dot(v, tVec) >= 0.25 (~75.5 deg radius)
+      const rawVecs = landmass.outer.map(ll => llToVec3(ll[0], ll[1]));
+      if (rawVecs.length > 1) {
+        const f = rawVecs[0], l = rawVecs[rawVecs.length - 1];
+        if (Math.hypot(f[0] - l[0], f[1] - l[1], f[2] - l[2]) < 1e-9) rawVecs.pop();
+      }
+      const minDot = 0.25;
+      const capVecs = [];
+      for (let i = 0; i < rawVecs.length; i++) {
+        const u = rawVecs[i], v = rawVecs[(i + 1) % rawVecs.length];
+        const du = dot3(u, tVec) - minDot, dv = dot3(v, tVec) - minDot;
+        if (du >= 0 && dv >= 0) {
+          capVecs.push(v);
+        } else if (du >= 0 && dv < 0) {
+          const t = du / (du - dv);
+          capVecs.push(normVec3([u[0] + t * (v[0] - u[0]), u[1] + t * (v[1] - u[1]), u[2] + t * (v[2] - u[2])]));
+        } else if (du < 0 && dv >= 0) {
+          const t = du / (du - dv);
+          capVecs.push(normVec3([u[0] + t * (v[0] - u[0]), u[1] + t * (v[1] - u[1]), u[2] + t * (v[2] - u[2])]));
+          capVecs.push(v);
+        }
+      }
+      if (capVecs.length < 3) return null;
+
+      const ringArea2D = (ring) => {
+        let s = 0;
+        for (let i = 0, n = ring.length; i < n; i++) {
+          const a = ring[i], b = ring[(i + 1) % n];
+          s += a.x * b.y - b.x * a.y;
+        }
+        return 0.5 * s;
+      };
+
+      const pointInRing2D = (px, py, ring) => {
+        let inside = false;
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+          const xi = ring[i].x, yi = ring[i].y, xj = ring[j].x, yj = ring[j].y;
+          if (((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi + 1e-18) + xi)) {
+            inside = !inside;
+          }
+        }
+        return inside;
+      };
+
+      const distToRing2D = (px, py, ring) => {
+        let best = Infinity;
+        for (let i = 0, n = ring.length; i < n; i++) {
+          const a = ring[i], b = ring[(i + 1) % n];
+          const dx = b.x - a.x, dy = b.y - a.y;
+          const len2 = dx * dx + dy * dy;
+          let t = len2 > 1e-18 ? ((px - a.x) * dx + (py - a.y) * dy) / len2 : 0;
+          t = Math.max(0, Math.min(1, t));
+          const d = Math.hypot(px - (a.x + t * dx), py - (a.y + t * dy));
+          if (d < best) best = d;
+        }
+        return best;
+      };
+
+      // Project pre-clipped landmass ring to Gnomonic tangent plane (CCW orientation)
+      let baseRing = capVecs.map(v => {
+        const d = dot3(v, tVec);
+        return { x: dot3(v, ex) / d, y: dot3(v, ey) / d, src: 'coast' };
+      });
+      if (ringArea2D(baseRing) < 0) baseRing.reverse();
+
+      // 2) Exact Half-Plane Polygon Splitter: clips a CCW polygon against nx*x + ny*y + c >= 0,
+      //    splitting across bays/gulfs into separate bridge-free disconnected polygons!
+      const splitPolygonByHalfPlane = (ring, nx, ny, c, edgeTag) => {
+        const n = ring.length;
+        if (n < 3) return [];
+        const tx = ny, ty = -nx; // Kept half-plane is to the LEFT of (tx, ty)
+        const vals = new Float64Array(n);
+        let allIn = true, allOut = true;
+        for (let i = 0; i < n; i++) {
+          let v = nx * ring[i].x + ny * ring[i].y + c;
+          if (Math.abs(v) < 1e-10) v = 1e-9; // deterministic tie-break on exact vertices
+          vals[i] = v;
+          if (v < 0) allIn = false;
+          else allOut = false;
+        }
+        if (allOut) return [];
+        if (allIn) return [ring];
+
+        let startIdx = -1;
+        for (let i = 0; i < n; i++) { if (vals[i] < 0) { startIdx = i; break; } }
+        if (startIdx < 0) return [ring];
+
+        const chains = [];
+        let curChain = null;
+        for (let step = 0; step < n; step++) {
+          const i = (startIdx + step) % n;
+          const j = (i + 1) % n;
+          const pi = ring[i], pj = ring[j];
+          const vi = vals[i], vj = vals[j];
+          const inI = vi >= 0, inJ = vj >= 0;
+
+          if (!inI && inJ) {
+            const t = vi / (vi - vj);
+            const ix = pi.x + t * (pj.x - pi.x);
+            const iy = pi.y + t * (pj.y - pi.y);
+            const entryPt = { x: ix, y: iy, src: pi.src, tLine: ix * tx + iy * ty };
+            curChain = { entry: entryPt, pts: [entryPt], exit: null };
+            curChain.pts.push({ x: pj.x, y: pj.y, src: pj.src });
+          } else if (inI && inJ) {
+            if (curChain) curChain.pts.push({ x: pj.x, y: pj.y, src: pj.src });
+          } else if (inI && !inJ) {
+            const t = vi / (vi - vj);
+            const ix = pi.x + t * (pj.x - pi.x);
+            const iy = pi.y + t * (pj.y - pi.y);
+            const exitPt = { x: ix, y: iy, src: edgeTag, tLine: ix * tx + iy * ty };
+            if (curChain) {
+              const last = curChain.pts[curChain.pts.length - 1];
+              if (Math.hypot(last.x - ix, last.y - iy) > 1e-10) curChain.pts.push(exitPt);
+              else last.src = edgeTag;
+              curChain.exit = exitPt;
+              chains.push(curChain);
+              curChain = null;
+            }
+          }
+        }
+        if (!chains.length) return [];
+
+        const events = [];
+        for (let idx = 0; idx < chains.length; idx++) {
+          events.push({ type: 'exit', chainIdx: idx, t: chains[idx].exit.tLine });
+          events.push({ type: 'entry', chainIdx: idx, t: chains[idx].entry.tLine });
+        }
+        events.sort((a, b) => a.t - b.t);
+
+        const nextChain = new Map();
+        for (let k = 0; k < events.length; k += 2) {
+          const e0 = events[k], e1 = events[k + 1];
+          if (!e1) break;
+          if (e0.type === 'exit' && e1.type === 'entry') nextChain.set(e0.chainIdx, e1.chainIdx);
+          else if (e0.type === 'entry' && e1.type === 'exit') nextChain.set(e1.chainIdx, e0.chainIdx);
+        }
+
+        const visited = new Uint8Array(chains.length);
+        const outPolys = [];
+        for (let start = 0; start < chains.length; start++) {
+          if (visited[start]) continue;
+          const poly = [];
+          let cur = start, guard = 0;
+          while (cur !== undefined && !visited[cur] && guard++ < chains.length + 2) {
+            visited[cur] = 1;
+            const ch = chains[cur];
+            for (let m = 0; m < ch.pts.length; m++) poly.push(ch.pts[m]);
+            cur = nextChain.get(cur);
+          }
+          if (poly.length >= 3 && Math.abs(ringArea2D(poly)) > 1e-10) outPolys.push(poly);
+        }
+        return outPolys;
+      };
+
+      // 3) Sort same-landmass peer capitals by spherical distance and clip iteratively with exact straight bisectors
+      const sortedPeers = peers
+        .map(p => {
+          const v = llToVec3(p.capitalLatLng[1], p.capitalLatLng[0]);
+          return { p, v, d: dot3(tVec, v) };
+        })
+        .sort((a, b) => b.d - a.d);
+
+      let polys = [baseRing];
+      const peerByCcn3 = new Map(peers.map(p => [String(p.ccn3), p]));
+      for (let k = 0; k < sortedPeers.length; k++) {
+        const { p, v } = sortedPeers[k];
+        const n3 = normVec3([tVec[0] - v[0], tVec[1] - v[1], tVec[2] - v[2]]);
+        const nx = dot3(ex, n3), ny = dot3(ey, n3), c = dot3(tVec, n3);
+        const L = Math.hypot(nx, ny);
+        if (L < 1e-9) continue;
+        const nextPolys = [];
+        for (let j = 0; j < polys.length; j++) {
+          const pieces = splitPolygonByHalfPlane(polys[j], nx / L, ny / L, c / L, 'peer:' + p.ccn3);
+          for (let q = 0; q < pieces.length; q++) nextPolys.push(pieces[q]);
+        }
+        polys = nextPolys;
+        if (!polys.length) break;
+      }
+      if (!polys.length) return null;
+
+      // 4) Identify & reject oversea disconnected pieces: keep ONLY the single connected land polygon containing the target capital!
+      let mainPoly = polys.find(poly => pointInRing2D(0, 0, poly));
+      if (!mainPoly) {
+        // Coastal capital snap fallback: pick the component closest to (0, 0)
+        let bestD = Infinity;
+        for (const poly of polys) {
+          const d = distToRing2D(0, 0, poly);
+          if (d < bestD) { bestD = d; mainPoly = poly; }
+        }
+      }
+      if (!mainPoly || mainPoly.length < 3) return null;
+
+      // 5) Convert back to GeoJSON [lng, lat] (subdividing straight bisector segments along exact great circles!)
+      const llRing = [];
+      const bisectorLines = [];
+      const coastLines = [];
+      const metPeerIds = new Set();
+
+      for (let i = 0; i < mainPoly.length; i++) {
+        const a = mainPoly[i];
+        const b = mainPoly[(i + 1) % mainPoly.length];
+        const isBisector = typeof a.src === 'string' && a.src.startsWith('peer:');
+        if (isBisector) {
+          metPeerIds.add(a.src.slice(5));
+          const segLen = Math.hypot(b.x - a.x, b.y - a.y);
+          const steps = Math.max(2, Math.min(28, Math.ceil(segLen / 0.015)));
+          const segLL = [];
+          for (let s = 0; s <= steps; s++) {
+            const t = s / steps;
+            const ll = unprojectGnomonicLL(a.x + t * (b.x - a.x), a.y + t * (b.y - a.y));
+            segLL.push(ll);
+            if (s < steps) llRing.push(ll);
+          }
+          if (segLL.length >= 2) bisectorLines.push(segLL);
+        } else {
+          const llA = unprojectGnomonicLL(a.x, a.y);
+          const llB = unprojectGnomonicLL(b.x, b.y);
+          llRing.push(llA);
+          coastLines.push([llA, llB]);
+        }
+      }
+      if (llRing.length < 3) return null;
+      llRing.push([llRing[0][0], llRing[0][1]]);
+
+      // Ensure proper D3 spherical winding (area < 2*PI)
+      const testArea = d3.geoArea({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [llRing] } });
+      if (testArea > 2 * Math.PI) llRing.reverse();
+
+      const fitPts = [tPt];
+      const fStep = Math.max(1, Math.floor(llRing.length / 80));
+      for (let i = 0; i < llRing.length; i += fStep) fitPts.push(llRing[i]);
+
+      const turfFeat = {
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'Polygon', coordinates: [llRing] }
+      };
+      const bisectorFeat = {
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'MultiLineString', coordinates: bisectorLines }
+      };
+      const edgePeers = Array.from(metPeerIds).map(id => peerByCcn3.get(id)).filter(Boolean);
+      return { feat: turfFeat, bisectorFeat, edgePeers, fitPts };
+    }
+
+    function initCapitalVoronoi() {
+      const { countryToLand } = buildVoronoiLandmasses();
+      // Expanding-bubble rule: only multi-capital landmasses (no single-capital islands)
+      const eligible = state.countries.filter(c => {
+        const lm = countryToLand.get(c.ccn3);
+        if (!lm || lm.capitals.length < 2) return false;
+        return c.area >= 3000;
+      });
+
+      let chosen = null;
+      for (let attempt = 0; attempt < 25; attempt++) {
+        const target = pickWeighted(eligible);
+        if (!target) break;
+        const lm = countryToLand.get(target.ccn3);
+        const cellRes = computeOverlandVoronoiCell(target, lm);
+        if (!cellRes || !cellRes.feat || !cellRes.fitPts || cellRes.fitPts.length < 4) continue;
+
+        chosen = {
+          target,
+          landmass: lm,
+          landGeo: lm.feat,
+          voronoiCellFeat: cellRes.feat,
+          bisectorFeat: cellRes.bisectorFeat || null,
+          edgePeers: cellRes.edgePeers || [],
+          fitGeo: { type: 'Feature', properties: {}, geometry: { type: 'MultiPoint', coordinates: cellRes.fitPts } }
+        };
+        break;
+      }
+
+      if (!chosen) {
+        setFeedback('Could not build Voronoi round. Click Next Round.', 'warn');
+        return;
+      }
+
+      state.round = {
+        type: 'capital-voronoi',
+        target: chosen.target,
+        landmass: chosen.landmass,
+        landGeo: chosen.landGeo,
+        voronoiCellFeat: chosen.voronoiCellFeat,
+        bisectorFeat: chosen.bisectorFeat,
+        edgePeers: chosen.edgePeers,
+        fitGeo: chosen.fitGeo,
+        hintsUsed: 0,
+        done: false
+      };
+
+      document.getElementById('game-prompt-text').textContent = 'Every point on land belongs to the capital with the shortest overland path (no crossing water). Name the country!';
+      document.getElementById('game-round-meta').innerHTML = `<span class="px-2 py-0.5 rounded bg-[#f3ece0]">Shortest Overland Path</span>`;
+      document.getElementById('btn-hint-label').textContent = 'Show Capital Pin';
+      renderCapitalVoronoiStage();
+    }
+
+    function renderCapitalVoronoiStage() {
+      const r = state.round;
+      const stage = document.getElementById('stage-content');
+      stage.innerHTML = '';
+      const { w, h } = getStageSize();
+      const peerPts = (r.done && Array.isArray(r.edgePeers))
+        ? r.edgePeers.filter(p => p && p.capitalLatLng).map(p => [p.capitalLatLng[1], p.capitalLatLng[0]])
+        : [];
+      const fitTarget = r.done
+        ? {
+            type: 'FeatureCollection',
+            features: [
+              r.fitGeo,
+              r.target.feature,
+              ...(peerPts.length ? [{ type: 'Feature', properties: {}, geometry: { type: 'MultiPoint', coordinates: peerPts } }] : [])
+            ]
+          }
+        : r.fitGeo;
+      const proj = makeFittedProjection(fitTarget, w, h, 44);
+      const path = d3.geoPath(proj);
+      const svg = d3.select(stage).append('svg').attr('class', 'map-svg').attr('viewBox', `0 0 ${w} ${h}`);
+      drawGlobeBackdrop(svg, path);
+
+      const defs = svg.append('defs');
+      const uid = 'cv_' + Math.random().toString(36).slice(2, 8);
+      const clipLand = r.landmass.feat;
+
+      if (r.voronoiCellFeat) {
+        defs.append('clipPath').attr('id', uid + '_land')
+          .append('path').datum(clipLand).attr('d', path);
+
+        // 1) Exact Analytical Spherical Voronoi Turf (connected land component containing capital, no oversea pieces)
         svg.append('path')
-          .datum(r.mainFeat)
+          .datum(r.voronoiCellFeat)
+          .attr('d', path)
+          .attr('clip-path', `url(#${uid}_land)`)
+          .attr('fill', '#14b8a6')
+          .attr('fill-opacity', r.done ? 0.30 : 0.72)
+          .attr('stroke', '#99f6e4')
+          .attr('stroke-width', 1.5);
+
+        // 2) Exact Razor-Straight Geodesic Bisector Cuts (only on bisector boundaries, never along coastlines)
+        if (r.bisectorFeat) {
+          svg.append('path')
+            .datum(r.bisectorFeat)
+            .attr('d', path)
+            .attr('fill', 'none')
+            .attr('stroke', '#fbbf24')
+            .attr('stroke-width', 2.2)
+            .attr('stroke-dasharray', '6 3')
+            .attr('stroke-linecap', 'round');
+        }
+      } else {
+        svg.append('path')
+          .datum(r.landmass.feat)
+          .attr('d', path)
+          .attr('fill', '#14b8a6')
+          .attr('fill-opacity', r.done ? 0.30 : 0.72)
+          .attr('stroke', '#99f6e4')
+          .attr('stroke-width', 1.8);
+      }
+
+      // On reveal: overlay surrounding country outlines, target country, and all shaping Voronoi capitals
+      if (r.done) {
+        if (r.landmass && Array.isArray(r.landmass.capitals)) {
+          const peersOnLand = r.landmass.capitals.filter(c => c.ccn3 !== r.target.ccn3 && c.feature);
+          svg.append('g').selectAll('path')
+            .data(peersOnLand)
+            .join('path')
+            .attr('d', d => path(d.feature))
+            .attr('fill', '#334155')
+            .attr('fill-opacity', 0.14)
+            .attr('stroke', '#94a3b8')
+            .attr('stroke-opacity', 0.35)
+            .attr('stroke-width', 0.9);
+        }
+
+        svg.append('path')
+          .datum(r.target.feature)
           .attr('d', path)
           .attr('fill', '#10b981')
-          .attr('fill-opacity', 0.65)
+          .attr('fill-opacity', 0.38)
           .attr('stroke', '#d1fae5')
-          .attr('stroke-width', 1.3);
+          .attr('stroke-width', 1.8);
+
+        if (Array.isArray(r.edgePeers)) {
+          r.edgePeers.forEach(peer => {
+            if (!peer.capitalLatLng) return;
+            const pp = proj([peer.capitalLatLng[1], peer.capitalLatLng[0]]);
+            if (!pp || !isFinite(pp[0]) || !isFinite(pp[1])) return;
+            if (pp[0] < -10 || pp[0] > w + 10 || pp[1] < -10 || pp[1] > h + 10) return;
+            svg.append('circle').attr('cx', pp[0]).attr('cy', pp[1]).attr('r', 6.5)
+              .attr('fill', '#fbbf24').attr('fill-opacity', 0.24);
+            svg.append('circle').attr('cx', pp[0]).attr('cy', pp[1]).attr('r', 3.6)
+              .attr('fill', '#fbbf24').attr('stroke', '#0f172a').attr('stroke-width', 1.4);
+            if (peer.capital) {
+              const onRight = pp[0] > w - 115;
+              const tx = onRight ? pp[0] - 8 : pp[0] + 8;
+              const ty = Math.max(14, Math.min(h - 8, pp[1] + 4));
+              svg.append('text')
+                .attr('x', tx).attr('y', ty)
+                .attr('text-anchor', onRight ? 'end' : 'start')
+                .attr('fill', '#fde68a')
+                .attr('font-size', '11')
+                .attr('font-weight', '700')
+                .attr('paint-order', 'stroke')
+                .attr('stroke', '#0f172a')
+                .attr('stroke-width', '3')
+                .text(peer.capital);
+            }
+          });
+        }
+      }
+
+      // Show glowing capital pin on Hint 1+ or Reveal
+      if (r.done || r.hintsUsed >= 1) {
+        const pt = proj([r.target.capitalLatLng[1], r.target.capitalLatLng[0]]);
+        if (pt && isFinite(pt[0]) && isFinite(pt[1])) {
+          svg.append('circle').attr('cx', pt[0]).attr('cy', pt[1]).attr('r', 8).attr('fill', '#f97316').attr('fill-opacity', 0.32);
+          svg.append('circle').attr('cx', pt[0]).attr('cy', pt[1]).attr('r', 4.2).attr('fill', '#f97316').attr('stroke', '#fff').attr('stroke-width', 1.5);
+          if (r.done && r.target.capital) {
+            svg.append('text')
+              .attr('x', pt[0] + 8).attr('y', pt[1] + 4)
+              .attr('fill', '#fef3c7')
+              .attr('font-size', '12')
+              .attr('font-weight', '800')
+              .attr('paint-order', 'stroke')
+              .attr('stroke', '#0f172a')
+              .attr('stroke-width', '3')
+              .text(r.target.capital);
+          }
+        }
       }
     }
 
@@ -6996,24 +8496,28 @@
     function initCapitalConstellation() {
       const withCap = state.countries.filter(c => c.capital && c.capitalLatLng);
       const target = pickWeighted(withCap);
-      const totalCaps = Math.max(4, Math.min(10, Number(state.prefs.constellationCount) || 6));
-      const neighbors = withCap
+      const isFull = state.prefs.constellationCount === 'full';
+      const totalCaps = isFull ? withCap.length : Math.max(4, Math.min(10, Number(state.prefs.constellationCount) || 6));
+      const allSorted = withCap
         .filter(c => c.ccn3 !== target.ccn3)
         .map(c => ({
           country: c,
           distKm: Math.round(haversineKm(target.capitalLatLng[0], target.capitalLatLng[1], c.capitalLatLng[0], c.capitalLatLng[1]))
         }))
-        .sort((a, b) => a.distKm - b.distKm)
-        .slice(0, totalCaps - 1);
+        .sort((a, b) => a.distKm - b.distKm);
+      const neighbors = isFull ? allSorted : allSorted.slice(0, totalCaps - 1);
 
       state.round = {
         type: 'capital-constellation',
         target,
         neighbors,
+        isFullConstellation: isFull,
         hintsUsed: 0,
         done: false
       };
-      document.getElementById('game-prompt-text').textContent = `Map hidden! Identify the glowing capital (or its country) from its ${neighbors.length} nearest neighboring capitals.`;
+      document.getElementById('game-prompt-text').textContent = isFull
+        ? 'Full Constellation! Map hidden—identify the glowing capital (or its country) among all world capitals.'
+        : `Map hidden! Identify the glowing capital (or its country) from its ${neighbors.length} nearest neighboring capitals.`;
       document.getElementById('btn-hint-label').textContent = 'Reveal 1 Neighbor';
       renderCapitalConstellationStage();
     }
@@ -7023,6 +8527,7 @@
       const stage = document.getElementById('stage-content');
       stage.innerHTML = '';
       const { w, h } = getStageSize();
+      const isFull = !!r.isFullConstellation;
       const allCaps = [r.target, ...r.neighbors.map(n => n.country)];
       const ptsFC = {
         type: 'FeatureCollection',
@@ -7032,9 +8537,29 @@
           geometry: { type: 'Point', coordinates: [c.capitalLatLng[1], c.capitalLatLng[0]] }
         }))
       };
-      const proj = makeFittedProjection(ptsFC, w, h, 64);
+      const tCoords = [r.target.capitalLatLng[1], r.target.capitalLatLng[0]];
+      let proj;
+      if (isFull && isGlobeActive()) {
+        proj = d3.geoOrthographic()
+          .rotate([-tCoords[0], -tCoords[1]])
+          .clipAngle(90)
+          .fitExtent([[28, 28], [w - 28, h - 28]], { type: 'Sphere' });
+      } else if (isFull) {
+        proj = d3.geoMercator().fitExtent([[28, 28], [w - 28, h - 28]], ptsFC);
+      } else {
+        proj = makeFittedProjection(ptsFC, w, h, 64);
+      }
       const path = d3.geoPath(proj);
       const svg = d3.select(stage).append('svg').attr('class', 'map-svg').attr('viewBox', `0 0 ${w} ${h}`);
+
+      if (isFull && isGlobeActive() && !r.done) {
+        svg.append('path')
+          .datum({ type: 'Sphere' })
+          .attr('d', path)
+          .attr('fill', '#0b1324')
+          .attr('stroke', '#1e293b')
+          .attr('stroke-width', 1.4);
+      }
 
       if (r.done) {
         drawGlobeBackdrop(svg, path);
@@ -7056,32 +8581,46 @@
           .attr('stroke-width', 1.1);
       }
 
-      const tCoords = [r.target.capitalLatLng[1], r.target.capitalLatLng[0]];
       const tPos = proj(tCoords);
-      r.neighbors.forEach(nb => {
+      const isVisibleOnGlobe = (coords) => !isGlobeActive() || d3.geoDistance(coords, tCoords) < Math.PI / 2 - 0.02;
+
+      // In Full Constellation mode, draw dashed radial spokes only to the 5 nearest (or hint-revealed) capitals
+      const spokeLimit = isFull ? Math.max(5, r.hintsUsed) : r.neighbors.length;
+      r.neighbors.slice(0, spokeLimit).forEach(nb => {
         const nCoords = [nb.country.capitalLatLng[1], nb.country.capitalLatLng[0]];
+        if (!isVisibleOnGlobe(nCoords)) return;
         const nPos = proj(nCoords);
         if (isGlobeActive()) {
           svg.append('path')
             .datum({ type: 'LineString', coordinates: [tCoords, nCoords] })
             .attr('d', path)
             .attr('fill', 'none')
-            .attr('stroke', '#334155').attr('stroke-width', 1.2).attr('stroke-dasharray', '4 4');
+            .attr('stroke', '#334155').attr('stroke-width', 1.1).attr('stroke-dasharray', '4 4');
         } else if (tPos && nPos) {
           svg.append('line')
             .attr('x1', tPos[0]).attr('y1', tPos[1])
             .attr('x2', nPos[0]).attr('y2', nPos[1])
-            .attr('stroke', '#334155').attr('stroke-width', 1.2).attr('stroke-dasharray', '4 4');
+            .attr('stroke', '#334155').attr('stroke-width', 1.1).attr('stroke-dasharray', '4 4');
         }
       });
 
+      const labelLimit = isFull ? Math.max(5, r.hintsUsed) : r.neighbors.length;
       r.neighbors.forEach((nb, idx) => {
-        const nPos = proj([nb.country.capitalLatLng[1], nb.country.capitalLatLng[0]]);
+        const nCoords = [nb.country.capitalLatLng[1], nb.country.capitalLatLng[0]];
+        if (!isVisibleOnGlobe(nCoords)) return;
+        const nPos = proj(nCoords);
         if (!nPos || !isFinite(nPos[0]) || !isFinite(nPos[1])) return;
-        svg.append('circle').attr('cx', nPos[0]).attr('cy', nPos[1]).attr('r', 6).attr('fill', '#6366f1').attr('stroke', '#e0e7ff').attr('stroke-width', 1.5);
-        if (r.done || idx < r.hintsUsed) {
+        const isClose = idx < 5;
+        const dotR = isFull ? (isClose ? 4.4 : 2.9) : 6;
+        svg.append('circle')
+          .attr('cx', nPos[0]).attr('cy', nPos[1]).attr('r', dotR)
+          .attr('fill', isFull && !isClose ? '#818cf8' : '#6366f1')
+          .attr('fill-opacity', isFull && !isClose ? 0.8 : 1)
+          .attr('stroke', '#e0e7ff')
+          .attr('stroke-width', isFull && !isClose ? 0.8 : 1.4);
+        if ((r.done && idx < labelLimit) || idx < r.hintsUsed) {
           svg.append('text')
-            .attr('x', nPos[0]).attr('y', nPos[1] - 10)
+            .attr('x', nPos[0]).attr('y', nPos[1] - (dotR + 5))
             .attr('text-anchor', 'middle').attr('fill', '#cbd5e1').attr('font-size', '11px').attr('font-weight', '600')
             .attr('paint-order', 'stroke').attr('stroke', '#0b1120').attr('stroke-width', '3px')
             .text(`${nb.country.capital} (${nb.distKm} km)`);
@@ -7089,7 +8628,7 @@
       });
 
       if (tPos && isFinite(tPos[0]) && isFinite(tPos[1])) {
-        svg.append('circle').attr('cx', tPos[0]).attr('cy', tPos[1]).attr('r', 14).attr('fill', '#f59e0b').attr('fill-opacity', 0.25);
+        svg.append('circle').attr('cx', tPos[0]).attr('cy', tPos[1]).attr('r', 15).attr('fill', '#f59e0b').attr('fill-opacity', 0.28);
         svg.append('circle').attr('cx', tPos[0]).attr('cy', tPos[1]).attr('r', 7.5).attr('fill', '#f59e0b').attr('stroke', '#fef3c7').attr('stroke-width', 2);
         if (r.done) {
           svg.append('text')
@@ -7101,7 +8640,7 @@
       }
 
       svg.append('text').attr('x', w - 24).attr('y', 26).attr('text-anchor', 'end').attr('fill', '#64748b').attr('font-size', '11px').attr('font-weight', '700')
-        .text(isGlobeActive() ? '3D Globe • N ↑' : 'Mercator • N ↑');
+        .text((isGlobeActive() ? '3D Globe' : 'Mercator') + (isFull ? ' • Full Constellation' : '') + ' • N ↑');
     }
 
     // --- GAME 21: LATITUDE / LONGITUDE MINDBENDER ---
@@ -8097,7 +9636,7 @@
       const guessedCountry = resolveGuessedCountry(norm);
 
       // Multi-target modes (3 wrong guesses allowed, duplicate-safe)
-      if (r.type === 'combine-adjacent' || r.type === 'shared-border' || r.type === 'frankenstein-neighbor' || r.type === 'flag-hybrid') {
+      if (Array.isArray(r.targets) && r.targets.length > 1 && r.found) {
         const already = r.targets.find(c => r.found.has(c.ccn3) && matchCountry(norm, c));
         if (already || isDuplicateGuess(r, norm, guessedCountry)) {
           input.value = '';
@@ -8117,6 +9656,11 @@
             else if (r.type === 'shared-border') renderSharedBorderStage();
             else if (r.type === 'frankenstein-neighbor') renderFrankensteinStage();
             else if (r.type === 'flag-hybrid') renderFlagHybridStage();
+            else if (r.type === 'fourier-morph') renderFourierMorphStage();
+            else if (r.type === 'circle-approx') renderCircleApproxStage();
+            else if (r.type === 'shrink-wrapped') renderShrinkWrappedStage();
+            else if (r.type === 'border-only') renderBorderOnlyStage();
+            else if (r.type === 'coastline-only') renderCoastlineOnlyStage();
             const pts = computeRoundPts(r);
             awardWin(pts, `<div class="text-sm font-bold text-emerald-300">All ${r.targets.length} found! (+${pts} pts)</div>
               <div class="text-xs text-slate-300 mt-1">${r.targets.map(c => c.name).join(' · ')}</div>`);
@@ -8135,6 +9679,11 @@
             else if (r.type === 'shared-border') renderSharedBorderStage();
             else if (r.type === 'frankenstein-neighbor') renderFrankensteinStage();
             else if (r.type === 'flag-hybrid') renderFlagHybridStage();
+            else if (r.type === 'fourier-morph') renderFourierMorphStage();
+            else if (r.type === 'circle-approx') renderCircleApproxStage();
+            else if (r.type === 'shrink-wrapped') renderShrinkWrappedStage();
+            else if (r.type === 'border-only') renderBorderOnlyStage();
+            else if (r.type === 'coastline-only') renderCoastlineOnlyStage();
             recordLoss(`<div class="text-sm font-bold text-rose-300">Out of tries! Last guess: "${raw}"</div>
               <div class="text-xs text-slate-300 mt-1">Answer: <strong>${r.targets.map(c => c.name).join(' · ')}</strong></div>`);
           } else {
@@ -8382,6 +9931,10 @@
           if (r.type === 'detached-pieces') renderDetachedPiecesStage();
           if (r.type === 'rotated-silhouette') renderRotatedSilhouetteStage();
           if (r.type === 'shrink-wrapped') renderShrinkWrappedStage();
+        if (r.type === 'capital-voronoi') renderCapitalVoronoiStage();
+        if (r.type === 'capital-voronoi') renderCapitalVoronoiStage();
+        if (r.type === 'capital-voronoi') renderCapitalVoronoiStage();
+          if (r.type === 'capital-voronoi') renderCapitalVoronoiStage();
           if (r.type === 'fourier-morph') renderFourierMorphStage();
           if (r.type === 'circle-approx') renderCircleApproxStage();
           if (r.type === 'flag-negative') renderFlagNegativeStage();
@@ -8404,6 +9957,7 @@
             if (r.type === 'detached-pieces') renderDetachedPiecesStage();
             if (r.type === 'rotated-silhouette') renderRotatedSilhouetteStage();
             if (r.type === 'shrink-wrapped') renderShrinkWrappedStage();
+          if (r.type === 'capital-voronoi') renderCapitalVoronoiStage();
           if (r.type === 'fourier-morph') renderFourierMorphStage();
           if (r.type === 'circle-approx') renderCircleApproxStage();
             if (r.type === 'flag-negative') renderFlagNegativeStage();
@@ -8508,6 +10062,16 @@
         if (r.circleCount >= maxAvail && r.hintsUsed >= 3) document.getElementById('btn-hint').disabled = true;
         return;
       }
+      if (r.type === 'capital-voronoi') {
+        renderCapitalVoronoiStage();
+        if (r.hintsUsed === 1) {
+          setFeedback(`<div class="text-xs text-amber-300 font-semibold">Hint 1: Capital pin revealed on map · Region is <strong>${r.target.region}</strong>.</div>`, 'warn');
+        } else {
+          setFeedback(`<div class="text-xs text-amber-300 font-semibold">Hint 2: Capital is <strong>${r.target.capital}</strong> · Country starts with <strong>"${r.target.name[0]}"</strong>.</div>`, 'warn');
+          document.getElementById('btn-hint').disabled = true;
+        }
+        return;
+      }
       if (r.type === 'rotated-silhouette') {
         renderRotatedSilhouetteStage();
         setFeedback(`<div class="text-xs text-amber-300 font-semibold">Hint: Rotated <strong>${r.angle}°</strong> clockwise · Region is <strong>${r.target.region}</strong>.</div>`, 'warn');
@@ -8535,12 +10099,22 @@
         return;
       }
       if (r.type === 'border-only') {
+        if (r.targets && r.targets.length > 1) {
+          const missing = r.targets.find(c => !r.found.has(c.ccn3));
+          if (missing) setFeedback(`<div class="text-xs text-amber-300 font-semibold">Hint: One unfound country is in <strong>${missing.region}</strong> and starts with <strong>"${missing.name[0]}"</strong>.</div>`, 'warn');
+          return;
+        }
         setFeedback(`<div class="text-xs text-amber-300 font-semibold">Hint: Located in <strong>${r.target.region}</strong> with <strong>${r.target.neighborsCcn3.size}</strong> land neighbors.</div>`, 'warn');
         return;
       }
       if (r.type === 'historic-flags') {
         renderHistoricFlagStage();
         setFeedback(`<div class="text-xs text-amber-300 font-semibold">Hint: Era <strong>${r.target.era}</strong> · Starts with <strong>"${r.target.name[0]}"</strong>${r.target.modern ? ` · Modern area: ${r.target.modern}` : ''}.</div>`, 'warn');
+        return;
+      }
+      if (Array.isArray(r.targets) && r.targets.length > 1 && r.found) {
+        const missing = r.targets.find(c => !r.found.has(c.ccn3));
+        if (missing) setFeedback(`<div class="text-xs text-amber-300 font-semibold">Hint: One unfound country is in <strong>${missing.region}</strong> and starts with <strong>"${missing.name[0]}"</strong>.</div>`, 'warn');
         return;
       }
       if (r.target) {
@@ -8614,11 +10188,13 @@
         if (r.type === 'detached-pieces') renderDetachedPiecesStage();
         if (r.type === 'rotated-silhouette') renderRotatedSilhouetteStage();
         if (r.type === 'shrink-wrapped') renderShrinkWrappedStage();
+        if (r.type === 'capital-voronoi') renderCapitalVoronoiStage();
           if (r.type === 'fourier-morph') renderFourierMorphStage();
           if (r.type === 'circle-approx') renderCircleApproxStage();
         if (r.type === 'flag-negative') renderFlagNegativeStage();
         if (r.type === 'flag-colorblind') renderFlagColorblindStage();
-        recordLoss(`<div class="text-sm font-bold text-rose-300">Revealed: ${r.target.name}</div>`);
+        const revNames = (Array.isArray(r.targets) && r.targets.length > 1) ? r.targets.map(c => c.name).join(' · ') : r.target.name;
+        recordLoss(`<div class="text-sm font-bold text-rose-300">Revealed: ${revNames}</div>`);
       }
     }
 
