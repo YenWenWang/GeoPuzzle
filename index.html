@@ -256,8 +256,8 @@
 
       <!-- Compact Game Grid -->
       <div>
-        <div id="grid-map-games" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5"></div>
-        <div id="grid-flag-games" class="hidden grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5"></div>
+        <div id="grid-map-games" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-2.5"></div>
+        <div id="grid-flag-games" class="hidden grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-2.5"></div>
       </div>
     </section>
 
@@ -270,7 +270,7 @@
             <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Hub
           </button>
           <div class="min-w-0">
-            <h2 id="game-title" class="font-display text-base sm:text-lg font-extrabold text-[#1e2a36] leading-tight truncate">Game Title</h2>
+            <h2 id="game-title" class="font-display text-base sm:text-lg font-extrabold text-[#1e2a36] leading-tight">Game Title</h2>
             <p id="game-subtitle" class="text-xs text-[#5b6773] truncate">Game prompt</p>
           </div>
         </div>
@@ -512,32 +512,32 @@
     const GAMES = [
       { id: 'antipode-country', group: 'map', icon: 'orbit', title: 'Antipode Flip', short: 'Opposite side of Earth', desc: 'Drill straight through Earth’s core—name the country on the exact opposite side.', rating: 2, ratingLabel: 'Casual' },
       { id: 'lat-lon-mindbender', group: 'map', icon: 'globe-2', title: 'Coord Twist', short: 'North or East?', desc: 'Two distant capitals—pick which one is surprisingly farther North or East.', rating: 2, ratingLabel: 'Casual' },
-      { id: 'swap-flag-colors', group: 'flag', icon: 'palette', title: 'Palette Swap', short: 'Recolored region', desc: 'One flag color was swapped. Click the altered area and pick the real color.', rating: 2, ratingLabel: 'Casual' },
-      { id: 'flag-negative', group: 'flag', icon: 'contrast', title: 'Photo Negative', short: 'Inverted colors', desc: 'Every RGB color on the vector flag is inverted to its photo negative.', rating: 2, ratingLabel: 'Casual' },
-      { id: 'capital-triangulation', group: 'map', icon: 'crosshair', title: 'Beacon Fix', short: 'Triangulate a capital', desc: 'Three reference capitals and their distances pinpoint a mystery capital. Name it.', rating: 3, ratingLabel: 'Medium' },
-      { id: 'longest-shortest-border', group: 'map', icon: 'ruler', title: 'Border Extremes', short: 'Longest / shortest', desc: 'Name which neighbor shares a country’s longest or shortest land border.', rating: 3, ratingLabel: 'Medium' },
-      { id: 'combine-adjacent', group: 'map', icon: 'layers', title: 'Border Mashup', short: 'Fused neighbors', desc: '2–5 bordering countries fused together. Name every country in the cluster.', rating: 3, ratingLabel: 'Medium' },
+      { id: 'swap-flag-colors', group: 'flag', icon: 'palette', title: 'Palette Swap', short: 'One wrong flag color', desc: 'One flag color was swapped. Click the altered area and pick the real color.', rating: 2, ratingLabel: 'Casual' },
+      { id: 'flag-negative', group: 'flag', icon: 'contrast', title: 'Photo Negative', short: 'Inverted colors', desc: 'Every color on the flag is flipped to its photo negative.', rating: 2, ratingLabel: 'Casual' },
+      { id: 'capital-triangulation', group: 'map', icon: 'crosshair', title: 'Beacon Fix', short: '3 distances to a capital', desc: 'Three reference capitals and their distances pinpoint a mystery capital. Name it.', rating: 3, ratingLabel: 'Medium' },
+      { id: 'longest-shortest-border', group: 'map', icon: 'ruler', title: 'Border Extremes', short: 'Longest or shortest border', desc: 'Name which neighbor shares a country’s longest or shortest land border.', rating: 3, ratingLabel: 'Medium' },
+      { id: 'combine-adjacent', group: 'map', icon: 'layers', title: 'Border Mashup', short: 'Neighbors merged together', desc: '2–5 bordering countries fused together. Name every country in the cluster.', rating: 3, ratingLabel: 'Medium' },
       { id: 'border-only', group: 'map', icon: 'spline', title: 'Border Sketch', short: 'Land borders only', desc: 'Coastlines and fill erased—identify the country from land borders alone.', rating: 3, ratingLabel: 'Medium' },
-      { id: 'flag-colorblind', group: 'flag', icon: 'eye-off', title: 'Chroma Lens', short: 'Color-blind vision', desc: 'Identify flags through Protanopia, Deuteranopia, Tritanopia, or Monochrome.', rating: 3, ratingLabel: 'Medium' },
+      { id: 'flag-colorblind', group: 'flag', icon: 'eye-off', title: 'Chroma Lens', short: 'Color-blind vision', desc: 'Identify flags viewed through different types of color blindness or grayscale.', rating: 3, ratingLabel: 'Medium' },
       { id: 'flag-color-pies', group: 'flag', icon: 'pie-chart', title: 'Flag Pie', short: 'Color percentages', desc: 'Only the exact color area percentages of the flag appear as a pie chart.', rating: 3, ratingLabel: 'Medium' },
-      { id: 'flag-hybrid', group: 'flag', icon: 'shuffle', title: 'Franken-Flag', short: 'Field + emblem mashup', desc: 'One nation’s flag field fused with another nation’s iconic emblem. Name both.', rating: 3, ratingLabel: 'Medium' },
-      { id: 'flag-zoom', group: 'flag', icon: 'zoom-in', title: 'Macro Flag', short: 'Extreme zoom crop', desc: 'Cropped tight on a distinctive slice of the flag. Use hints to zoom out.', rating: 3, ratingLabel: 'Medium' },
-      { id: 'mirror-axis', group: 'map', icon: 'flip-horizontal-2', title: 'Mirror Atlas', short: 'Reflected silhouette', desc: 'Half a country is mirrored across a random axis. Spot which nation it is.', rating: 3, ratingLabel: 'Medium' },
+      { id: 'flag-hybrid', group: 'flag', icon: 'shuffle', title: 'Franken-Flag', short: 'Mixed background & emblem', desc: 'One nation’s flag background fused with another nation’s emblem. Name both.', rating: 3, ratingLabel: 'Medium' },
+      { id: 'flag-zoom', group: 'flag', icon: 'zoom-in', title: 'Macro Flag', short: 'Zoomed-in flag slice', desc: 'Cropped tight on a distinctive slice of the flag. Use hints to zoom out.', rating: 3, ratingLabel: 'Medium' },
+      { id: 'mirror-axis', group: 'map', icon: 'flip-horizontal-2', title: 'Mirror Atlas', short: 'Half-mirrored shape', desc: 'Half a country is mirrored across a random axis. Spot which nation it is.', rating: 3, ratingLabel: 'Medium' },
       { id: 'flag-missing', group: 'flag', icon: 'eraser', title: 'Missing Piece', short: 'Erased emblem', desc: 'Click where the missing emblem belongs AND pick what was removed.', rating: 3, ratingLabel: 'Medium' },
       { id: 'shared-border', group: 'map', icon: 'git-commit-horizontal', title: 'Mystery Seam', short: 'Shared border only', desc: 'Only the shared land border between two neighbors is drawn. Name both.', rating: 3, ratingLabel: 'Medium' },
       { id: 'coastline-only', group: 'map', icon: 'waves', title: 'Shoreline Sleuth', short: 'Coastlines only', desc: 'Land borders erased—identify the country from its ocean coastline alone.', rating: 3, ratingLabel: 'Medium' },
-      { id: 'rotated-silhouette', group: 'map', icon: 'rotate-cw', title: 'Spin Doctor', short: 'Rotated outline', desc: 'Country silhouette spun to a random compass angle with North hidden.', rating: 3, ratingLabel: 'Medium' },
-      { id: 'nth-closest-capital', group: 'map', icon: 'compass', title: 'Capital Hop', short: 'Nth closest capital', desc: 'No map! Name the 1st–5th closest foreign capital to a country’s border.', rating: 4, ratingLabel: 'Tricky' },
-      { id: 'shrink-wrapped', group: 'map', icon: 'hexagon', title: 'Gift-Wrapped', short: 'Convex hull outline', desc: 'Only the country’s rubber-band convex hull is shown. Name the nation.', rating: 4, ratingLabel: 'Tricky' },
-      { id: 'capital-voronoi', group: 'map', icon: 'network', title: 'Capital Turf', short: 'Closest-capital Voronoi', desc: 'Landmasses redrawn by nearest capital—island nations get only their capital’s single island.', rating: 4, ratingLabel: 'Tricky' },
-      { id: 'fourier-morph', group: 'map', icon: 'activity', title: 'Fourier Morph', short: 'Elliptic Fourier blob', desc: 'Country outline compressed to low-order Elliptic Fourier harmonics. Sharpen with hints!', rating: 4, ratingLabel: 'Tricky' },
-      { id: 'circle-approx', group: 'map', icon: 'circle-dot', title: 'Bubble Atlas', short: 'Overlapping circles', desc: 'Country silhouette approximated by a handful of overlapping circles. Add circles with hints!', rating: 4, ratingLabel: 'Tricky' },
-      { id: 'detached-pieces', group: 'map', icon: 'map', title: 'Island Scatter', short: 'Islands & exclaves', desc: 'Mainland erased—identify the country from only its islands and exclaves.', rating: 4, ratingLabel: 'Tricky' },
+      { id: 'rotated-silhouette', group: 'map', icon: 'rotate-cw', title: 'Spin Doctor', short: 'Spun country shape', desc: 'Country outline spun to a random compass angle with North hidden.', rating: 3, ratingLabel: 'Medium' },
+      { id: 'nth-closest-capital', group: 'map', icon: 'compass', title: 'Capital Hop', short: 'Nearest foreign capital', desc: 'No map! Name the 1st–5th closest foreign capital to a country’s border.', rating: 4, ratingLabel: 'Tricky' },
+      { id: 'shrink-wrapped', group: 'map', icon: 'hexagon', title: 'Gift-Wrapped', short: 'Rubber-band outline', desc: 'Only a tight rubber-band outline wrapped around the country is shown. Name the nation.', rating: 4, ratingLabel: 'Tricky' },
+      { id: 'capital-voronoi', group: 'map', icon: 'network', title: 'Capital Turf', short: 'Land nearest a capital', desc: 'Every spot on land belongs to its closest capital. Identify the country from its capital’s territory.', rating: 4, ratingLabel: 'Tricky' },
+      { id: 'fourier-morph', group: 'map', icon: 'activity', title: 'Fourier Morph', short: 'Blurry wave outline', desc: 'Country outline smoothed into a wavy blob. Use hints to sharpen its shape!', rating: 4, ratingLabel: 'Tricky' },
+      { id: 'circle-approx', group: 'map', icon: 'circle-dot', title: 'Bubble Atlas', short: 'Shape made of circles', desc: 'Country outline built from a handful of overlapping circles. Add circles with hints!', rating: 4, ratingLabel: 'Tricky' },
+      { id: 'detached-pieces', group: 'map', icon: 'map', title: 'Island Scatter', short: 'Mainland erased', desc: 'Mainland erased—identify the country from only its islands and outer pieces.', rating: 4, ratingLabel: 'Tricky' },
       { id: 'nth-non-border', group: 'map', icon: 'radar', title: 'Leapfrog Atlas', short: 'Closest non-neighbor', desc: 'Name the 1st–5th closest country that does NOT share a land border.', rating: 4, ratingLabel: 'Tricky' },
       { id: 'partial-subdivision', group: 'map', icon: 'puzzle', title: 'Region Peek', short: 'Few provinces shown', desc: 'Only a handful of states or provinces appear. Identify the country.', rating: 4, ratingLabel: 'Tricky' },
       { id: 'historic-flags', group: 'flag', icon: 'scroll-text', title: 'Time-Travel Flags', short: '103 historic flags', desc: '103 embedded historical flags of empires and former states.', rating: 4, ratingLabel: 'Tricky' },
-      { id: 'frankenstein-neighbor', group: 'map', icon: 'combine', title: 'Franken-Map', short: 'Stitched regions', desc: 'Subdivisions from two neighbors stitched across their border. Name both.', rating: 5, ratingLabel: 'Brutal' },
-      { id: 'capital-constellation', group: 'map', icon: 'sparkles', title: 'Star Chart', short: 'Capital constellation', desc: 'Map hidden—identify the glowing capital from its nearest capital neighbors.', rating: 5, ratingLabel: 'Brutal' }
+      { id: 'frankenstein-neighbor', group: 'map', icon: 'combine', title: 'Franken-Map', short: '2 neighbors’ provinces', desc: 'Provinces from two bordering countries stitched together. Name both.', rating: 5, ratingLabel: 'Brutal' },
+      { id: 'capital-constellation', group: 'map', icon: 'sparkles', title: 'Star Chart', short: 'Capitals as star dots', desc: 'Map hidden—identify the glowing capital from its nearest capital neighbors.', rating: 5, ratingLabel: 'Brutal' }
     ];
 
     // =========================================================================
@@ -1550,20 +1550,24 @@
       GAMES.forEach(g => {
         const card = document.createElement('button');
         const isMap = g.group === 'map';
-        card.className = `game-tile ${isMap ? 'tile-map' : 'tile-flag'} rounded-xl px-3 py-2.5 text-left flex items-center gap-2.5 cursor-pointer focus:outline-none`;
+        card.className = `game-tile ${isMap ? 'tile-map' : 'tile-flag'} rounded-xl p-2.5 sm:px-3 sm:py-2.5 text-left flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2.5 cursor-pointer focus:outline-none`;
         const iconBg = isMap
           ? 'bg-[#e6f4ee] text-[#216147] border-[#b7dccb]'
           : 'bg-[#fcece7] text-[#b54526] border-[#f2bfb0]';
+        const starsHtml = `<span class="text-[10px] leading-none tracking-tighter shrink-0" title="${g.ratingLabel || 'Medium'} (${g.rating || 3}/5)">${renderDifficultyStars(g.rating || 3)}</span>`;
         card.innerHTML = `
-          <div class="w-8 h-8 rounded-lg border ${iconBg} flex items-center justify-center shrink-0">
-            <i data-lucide="${g.icon}" class="w-4 h-4"></i>
+          <div class="flex items-center justify-between gap-2 sm:block shrink-0">
+            <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg border ${iconBg} flex items-center justify-center shrink-0">
+              <i data-lucide="${g.icon}" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+            </div>
+            <div class="sm:hidden">${starsHtml}</div>
           </div>
           <div class="min-w-0 flex-1">
-            <div class="flex items-center justify-between gap-1.5">
-              <div class="font-bold text-xs sm:text-[13px] text-[#1e2a36] leading-tight truncate">${g.title}</div>
-              <span class="text-[10px] leading-none tracking-tighter shrink-0" title="${g.ratingLabel || 'Medium'} (${g.rating || 3}/5)">${renderDifficultyStars(g.rating || 3)}</span>
+            <div class="flex items-start justify-between gap-1.5">
+              <div class="font-bold text-[13px] text-[#1e2a36] leading-snug break-words">${g.title}</div>
+              <div class="hidden sm:block pt-0.5 shrink-0">${starsHtml}</div>
             </div>
-            <div class="text-[11px] text-[#6b7682] truncate mt-0.5">${g.short || g.desc}</div>
+            <div class="text-[11px] text-[#6b7682] leading-snug mt-0.5 line-clamp-2 sm:truncate">${g.short || g.desc}</div>
           </div>
         `;
         card.addEventListener('click', () => {
@@ -1717,9 +1721,18 @@
       } catch (_) { return true; }
     }
 
+    const MICRO_NATION_AREA_THRESHOLD_KM2 = 1000;
+    function isMicroNation(c) {
+      return !c || (c.area || 0) < MICRO_NATION_AREA_THRESHOLD_KM2;
+    }
+    function getMapPlayableCountries() {
+      const filtered = state.countries.filter(c => !isMicroNation(c));
+      return filtered.length ? filtered : state.countries;
+    }
+
     function pickAdjacentCluster(countPref = 2, filterFn = null) {
       const targetN = countPref === 0 ? (2 + Math.floor(Math.random() * 3)) : Math.max(2, Math.min(5, Number(countPref) || 2));
-      const landed = state.countries.filter(c => c.topoNeighborIndices.length >= 1 && (!filterFn || filterFn(c)));
+      const landed = state.countries.filter(c => !isMicroNation(c) && c.topoNeighborIndices.length >= 1 && (!filterFn || filterFn(c)));
       const idxToCountry = new Map(state.countries.map(c => [c.topoIndex, c]));
 
       const needMirrorValid = !!(state.activeGame && getGameOverlays(state.activeGame.id)?.mirror);
@@ -1734,7 +1747,7 @@
           picked.forEach(p => {
             p.topoNeighborIndices.forEach(ni => {
               const nb = idxToCountry.get(ni);
-              if (nb && !pickedSet.has(nb.ccn3) && !isCountryUsedInSession(nb) && (!filterFn || filterFn(nb))) {
+              if (nb && !isMicroNation(nb) && !pickedSet.has(nb.ccn3) && !isCountryUsedInSession(nb) && (!filterFn || filterFn(nb))) {
                 frontier.push(nb);
               }
             });
@@ -1748,7 +1761,7 @@
       }
       if (cluster.length < 2) {
         for (const c of landed) {
-          const nb = c.topoNeighborIndices.map(ni => idxToCountry.get(ni)).find(Boolean);
+          const nb = c.topoNeighborIndices.map(ni => idxToCountry.get(ni)).find(x => x && !isMicroNation(x));
           if (nb) { cluster = [c, nb]; break; }
         }
       }
@@ -2993,7 +3006,7 @@
     // --- GAME 1: COMBINE 2~N ADJACENT COUNTRY SILHOUETTES ---
     function initCombineAdjacent() {
       const targetN = state.prefs.combineN === 0 ? (2 + Math.floor(Math.random() * 3)) : state.prefs.combineN;
-      const landed = state.countries.filter(c => c.topoNeighborIndices.length >= 1);
+      const landed = state.countries.filter(c => !isMicroNation(c) && c.topoNeighborIndices.length >= 1);
       const idxToCountry = new Map(state.countries.map(c => [c.topoIndex, c]));
 
       const needMirrorValid = !!getGameOverlays('combine-adjacent')?.mirror;
@@ -3007,7 +3020,7 @@
           picked.forEach(p => {
             p.topoNeighborIndices.forEach(ni => {
               const nb = idxToCountry.get(ni);
-              if (nb && !pickedSet.has(nb.ccn3) && !isCountryUsedInSession(nb)) frontier.push(nb);
+              if (nb && !isMicroNation(nb) && !pickedSet.has(nb.ccn3) && !isCountryUsedInSession(nb)) frontier.push(nb);
             });
           });
           if (!frontier.length) break;
@@ -3133,7 +3146,7 @@
     // --- GAME 2: PARTIAL SUBDIVISION MAP ---
     async function initPartialSubdivision() {
       setStageLoading(true, 'Fetching live country subdivisions...');
-      const candidates = state.countries.filter(c => window.EMBEDDED_SUBDIVS_DELTA && window.EMBEDDED_SUBDIVS_DELTA[c.cca2]);
+      const candidates = state.countries.filter(c => !isMicroNation(c) && window.EMBEDDED_SUBDIVS_DELTA && window.EMBEDDED_SUBDIVS_DELTA[c.cca2]);
       let chosen = null, feats = null;
 
       for (let attempt = 0; attempt < 8; attempt++) {
@@ -3206,7 +3219,7 @@
 
     // --- GAME 3: MIRROR COUNTRY ON AN AXIS (True Half-Mirror Symmetry, Centered + Optional Spin) ---
     function initMirrorAxis() {
-      const target = pickWeighted(state.countries);
+      const target = pickWeighted(getMapPlayableCountries());
       const angle = Math.floor(Math.random() * 180);
       const side = Math.random() < 0.5 ? 1 : -1;
       const spinAngle = state.prefs.mirrorSpin ? (30 + Math.floor(Math.random() * 300)) : 0;
@@ -3741,7 +3754,7 @@
         renderFoundChips();
         return;
       }
-      const target = pickWeighted(state.countries);
+      const target = pickWeighted(getMapPlayableCountries());
       state.round = {
         type: 'circle-approx',
         target,
@@ -3883,7 +3896,7 @@
         renderFoundChips();
         return;
       }
-      const target = pickWeighted(state.countries);
+      const target = pickWeighted(getMapPlayableCountries());
       state.round = {
         type: 'fourier-morph',
         target,
@@ -4044,7 +4057,7 @@
           const [a, b] = key.split('-');
           const cA = cca3ToCountry.get(a);
           const cB = cca3ToCountry.get(b);
-          if (!cA || !cB) continue;
+          if (!cA || !cB || isMicroNation(cA) || isMicroNation(cB)) continue;
           if (!partners10m.has(cA.cca3)) partners10m.set(cA.cca3, []);
           if (!partners10m.has(cB.cca3)) partners10m.set(cB.cca3, []);
           partners10m.get(cA.cca3).push(cB);
@@ -4060,9 +4073,9 @@
         sharedMesh = getSharedBorder10m(cA, cB);
       } else {
         const idxToCountry = new Map(state.countries.map(c => [c.topoIndex, c]));
-        const withNeighbors = state.countries.filter(c => c.topoNeighborIndices.some(ni => idxToCountry.has(ni)));
+        const withNeighbors = state.countries.filter(c => !isMicroNation(c) && c.topoNeighborIndices.some(ni => { const n = idxToCountry.get(ni); return n && !isMicroNation(n); }));
         cA = pickWeighted(withNeighbors);
-        const validNeighbors = cA.topoNeighborIndices.map(ni => idxToCountry.get(ni)).filter(Boolean);
+        const validNeighbors = cA.topoNeighborIndices.map(ni => idxToCountry.get(ni)).filter(n => n && !isMicroNation(n));
         cB = pickWeighted(validNeighbors);
         sharedMesh = topojson.mesh(
           state.worldTopo,
@@ -4535,7 +4548,7 @@
     }
 
     function initAntipodeCountry() {
-      const pairs = getAntipodePairs();
+      const pairs = getAntipodePairs().filter(p => !isMicroNation(p.source));
       const pick = pickFresh(pairs, p => p.source.ccn3, p => p.source.fame || 50);
       if (!pick) {
         setFeedback('Could not find an antipode pair. Click Next Round.', 'warn');
@@ -5113,13 +5126,13 @@
         }
       }
 
-      const pool10m = state.countries.filter(c => (border10mVerts.get(c.cca3) || 0) >= 8);
+      const pool10m = state.countries.filter(c => !isMicroNation(c) && (border10mVerts.get(c.cca3) || 0) >= 8);
       let target, borderMesh;
       if (pool10m.length) {
         target = pickWeighted(pool10m);
         borderMesh = getCountryLandBorders10m(target);
       } else {
-        const landed = state.countries.filter(c => c.topoNeighborIndices.length >= 1);
+        const landed = state.countries.filter(c => !isMicroNation(c) && c.topoNeighborIndices.length >= 1);
         target = pickWeighted(landed);
         borderMesh = topojson.mesh(
           state.worldTopo,
@@ -7375,7 +7388,7 @@
         }
       }
       const candidates = [];
-      for (const c of state.countries) {
+      for (const c of getMapPlayableCountries()) {
         const mesh = topojson.mesh(
           state.worldTopo,
           state.worldTopo.objects.countries,
@@ -7436,7 +7449,7 @@
     // --- GAME 15: DETACHED PIECES (EXCLAVES & ISLANDS ONLY) ---
     function initDetachedPieces() {
       const candidates = [];
-      for (const c of state.countries) {
+      for (const c of getMapPlayableCountries()) {
         const g = c.feature?.geometry;
         if (!g || g.type !== 'MultiPolygon' || g.coordinates.length < 2) continue;
         const ranked = g.coordinates.map(coords => {
@@ -7505,7 +7518,7 @@
 
     // --- GAME 16: ROTATED SILHOUETTE ---
     function initRotatedSilhouette() {
-      const target = pickWeighted(state.countries);
+      const target = pickWeighted(getMapPlayableCountries());
       const angle = 45 + Math.floor(Math.random() * 270);
       state.round = {
         type: 'rotated-silhouette',
@@ -7572,10 +7585,11 @@
       setStageLoading(true, 'Stitching neighboring country subdivisions...');
       const idxToCountry = new Map(state.countries.map(c => [c.topoIndex, c]));
       const eligible = state.countries.filter(c =>
+        !isMicroNation(c) &&
         window.EMBEDDED_SUBDIVS_DELTA && window.EMBEDDED_SUBDIVS_DELTA[c.cca2] &&
         c.topoNeighborIndices.some(ni => {
           const nb = idxToCountry.get(ni);
-          return nb && window.EMBEDDED_SUBDIVS_DELTA[nb.cca2];
+          return nb && !isMicroNation(nb) && window.EMBEDDED_SUBDIVS_DELTA[nb.cca2];
         })
       );
 
@@ -7585,7 +7599,7 @@
       for (const cA of eligible) {
         for (const ni of cA.topoNeighborIndices) {
           const cB = idxToCountry.get(ni);
-          if (!cB || !window.EMBEDDED_SUBDIVS_DELTA[cB.cca2]) continue;
+          if (!cB || isMicroNation(cB) || !window.EMBEDDED_SUBDIVS_DELTA[cB.cca2]) continue;
           const pk = cA.ccn3 < cB.ccn3 ? `${cA.ccn3}|${cB.ccn3}` : `${cB.ccn3}|${cA.ccn3}`;
           if (seenPair.has(pk)) continue;
           seenPair.add(pk);
@@ -7756,8 +7770,9 @@
         if (list.length < 3) continue;
         const sorted = [...list].sort((x, y) => mode === 'longest' ? (y.km - x.km) : (x.km - y.km));
         const ratio = mode === 'longest' ? (sorted[0].km / Math.max(sorted[1].km, 0.1)) : (sorted[1].km / Math.max(sorted[0].km, 0.1));
-        if (ratio >= 1.10) {
-          eligible.push({ source: cca3ToCountry.get(cca3), ranked: sorted });
+        const srcCountry = cca3ToCountry.get(cca3);
+        if (ratio >= 1.10 && srcCountry && !isMicroNation(srcCountry)) {
+          eligible.push({ source: srcCountry, ranked: sorted });
         }
       }
 
@@ -7876,6 +7891,7 @@
         return;
       }
       const eligible = state.countries.filter(c => {
+        if (isMicroNation(c)) return false;
         const main = getPrimaryPolygonFeature(c);
         const ring = main.geometry?.coordinates?.[0] || [];
         return ring.length >= 14;
@@ -8309,8 +8325,7 @@
       // Expanding-bubble rule: only multi-capital landmasses (no single-capital islands)
       const eligible = state.countries.filter(c => {
         const lm = countryToLand.get(c.ccn3);
-        if (!lm || lm.capitals.length < 2) return false;
-        return c.area >= 3000;
+        return !!(lm && lm.capitals.length >= 2);
       });
 
       let chosen = null;
